@@ -1,0 +1,4 @@
+/* Loaded into the overlay while this feature is on. */
+.msg.my-feature-hit {
+  box-shadow: 0 0 0 2px var(--my-feature-color);
+}

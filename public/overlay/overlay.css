@@ -1,0 +1,153 @@
+/* Values below are defaults; the dashboard's Appearance settings override them. */
+:root {
+  --font: 'Segoe UI', system-ui, sans-serif;
+  --font-size: 20px;
+  --font-weight: 600;
+  --name-weight: 800;
+  --text-color: #ffffff;
+  --bg: rgba(0, 0, 0, 0.45);
+  --radius: 10px;
+  --pad: 8px;
+  --gap: 6px;
+  --edge: 10px;
+  --emote-scale: 1.5;
+  --accent: #53fc18;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+body {
+  font-family: var(--font);
+  font-size: var(--font-size);
+  font-weight: var(--font-weight);
+  color: var(--text-color);
+  line-height: 1.35;
+}
+
+/* Preview backgrounds (only inside the dashboard). */
+body.preview { color-scheme: dark; }
+body.preview.bg-checker {
+  background-color: #2a2a2e;
+  background-image: linear-gradient(45deg, #333338 25%, transparent 25%), linear-gradient(-45deg, #333338 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #333338 75%), linear-gradient(-45deg, transparent 75%, #333338 75%);
+  background-size: 24px 24px;
+  background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+}
+body.preview.bg-dark { background: #0e0e10; }
+body.preview.bg-light { background: #f2f2f2; }
+body.preview.bg-game { background: radial-gradient(circle at 30% 20%, #5b7fbf, transparent 55%), radial-gradient(circle at 80% 70%, #c0692f, transparent 50%), linear-gradient(160deg, #213a2b, #10151f 60%, #2b1d14); }
+
+#offline {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #b91c1c;
+  color: #fff;
+  font: 600 12px system-ui, sans-serif;
+}
+#offline[hidden] { display: none; }
+
+/* ---------- Chat column ---------- */
+
+.chat {
+  position: absolute;
+  inset: 0;
+  padding: var(--edge);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  gap: var(--gap);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.chat.dir-newest-top { justify-content: flex-start; }
+.chat.align-right { text-align: right; }
+.chat.align-right .msg { align-self: flex-end; }
+
+.msg {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: var(--pad) calc(var(--pad) * 1.4);
+  border-radius: var(--radius);
+  background: var(--bg);
+  overflow-wrap: anywhere;
+  flex-shrink: 0;
+}
+.style-bubble .msg { width: fit-content; }
+.style-none .msg { background: transparent; padding-left: 0; padding-right: 0; }
+.style-stripe .msg { border-left: 4px solid var(--user-color); border-radius: 0 var(--radius) var(--radius) 0; }
+.align-right.style-stripe .msg { border-left: 0; border-right: 4px solid var(--user-color); border-radius: var(--radius) 0 0 var(--radius); }
+
+.shadow-soft .msg { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); }
+.shadow-strong .msg { text-shadow: 0 0 4px #000, 0 0 2px #000, 1px 1px 2px #000; }
+.shadow-outline .msg { text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000; }
+
+.msg-meta { white-space: nowrap; }
+/* Stacked: name on its own line, message underneath, no colon. */
+.layout-stacked .msg-meta { display: block; margin-bottom: 2px; }
+.layout-stacked .colon { display: none; }
+.layout-stacked .msg > .msg-text { display: block; }
+
+.name { color: var(--user-color); font-weight: var(--name-weight); }
+.colon { margin-left: 1px; }
+
+.badges { display: inline-flex; gap: 0.2em; margin-right: 0.3em; vertical-align: -0.18em; }
+.badge { display: inline-flex; width: 1.1em; height: 1.1em; }
+.badge img { width: 100%; height: 100%; object-fit: contain; }
+
+.msg-reply {
+  font-size: 0.72em;
+  opacity: 0.75;
+  margin-bottom: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.reply-user { font-weight: var(--name-weight); }
+
+.mention { font-weight: var(--name-weight); color: var(--accent); }
+.link { text-decoration: underline; opacity: 0.85; }
+
+.emote {
+  height: calc(1em * var(--emote-scale));
+  width: auto;
+  vertical-align: middle;
+  margin: -0.25em 0.05em;
+}
+.big-emotes .emote-only .emote { height: calc(1.75em * var(--emote-scale)); margin: 0 0.05em; }
+.emote-stack { position: relative; display: inline-grid; vertical-align: middle; }
+.emote-stack > .emote { grid-area: 1 / 1; margin: -0.25em 0.05em; justify-self: center; }
+
+/* Events (subs, raids...) look like chat rows unless a feature restyles them. */
+.kind-event .event-head { font-weight: var(--name-weight); }
+.kind-event .event-icon { margin-right: 0.35em; }
+.kind-event .msg-text { display: block; margin-top: 3px; font-weight: var(--font-weight); }
+
+/* ---------- Animations ---------- */
+
+.msg.anim-in { animation: 0.35s cubic-bezier(.2, .8, .3, 1) both; }
+.msg.in-fade { animation-name: in-fade; }
+.msg.in-slide-up { animation-name: in-slide-up; }
+.msg.in-slide-left { animation-name: in-slide-left; }
+.msg.in-slide-right { animation-name: in-slide-right; }
+.msg.in-pop { animation-name: in-pop; }
+.msg.leaving { animation: out-fade 0.4s ease forwards; }
+
+@keyframes in-fade { from { opacity: 0; } }
+@keyframes in-slide-up { from { opacity: 0; transform: translateY(18px); } }
+@keyframes in-slide-left { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes in-slide-right { from { opacity: 0; transform: translateX(40px); } }
+@keyframes in-pop { from { opacity: 0; transform: scale(0.85); } }
+@keyframes out-fade { to { opacity: 0; transform: translateY(-6px); } }
+
+/* Layer where features can draw extra things (spotlight, pinned message...). */
+#stage { position: absolute; inset: 0; pointer-events: none; }
+.feature-stage { position: absolute; inset: 0; }

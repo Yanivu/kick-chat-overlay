@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat Overlay Dashboard</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%2353fc18'/%3E%3Cpath d='M4 3h3v3h1V5h1V4h1V3h3v3h-1v1h-1v2h1v1h1v3h-3v-1H9v-1H8v-1H7v3H4z' fill='%23000'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/dashboard/dashboard.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true">K</span><span>Chat Overlay</span></div>
+    <form id="channel-form" class="channel-form" autocomplete="off">
+      <label class="sr-only" for="channel-input">Kick channel</label>
+      <input id="channel-input" placeholder="Your Kick channel, e.g. xqc" spellcheck="false">
+      <button type="submit" class="btn primary" id="connect-btn">Connect</button>
+      <button type="button" class="btn ghost" id="disconnect-btn" hidden>Disconnect</button>
+    </form>
+    <div id="status" class="status" data-state="idle"><span class="dot"></span><span class="status-text">Not connected</span></div>
+    <div class="spacer"></div>
+    <button type="button" class="btn" id="obs-help-btn">Add to OBS</button>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <h2>Features</h2>
+        <button type="button" class="icon-btn" id="reload-btn" title="Reload features (after adding or editing a feature folder)">↻</button>
+      </div>
+      <ul id="feature-list" class="feature-list"></ul>
+      <div class="sidebar-foot">
+        <a class="btn small ghost" href="/api/settings/export" download>Export settings</a>
+        <label class="btn small ghost">Import<input type="file" id="import-input" accept="application/json,.json" hidden></label>
+      </div>
+    </aside>
+
+    <section class="editor" id="editor" aria-live="polite"></section>
+
+    <section class="side">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Preview</h2>
+          <div class="seg" id="bg-picker" role="group" aria-label="Preview background">
+            <button type="button" data-bg="checker" class="on">Checker</button>
+            <button type="button" data-bg="game">Game</button>
+            <button type="button" data-bg="dark">Dark</button>
+            <button type="button" data-bg="light">Light</button>
+          </div>
+        </div>
+        <div class="preview-wrap"><iframe id="preview" src="/overlay?preview=1" title="Overlay preview"></iframe></div>
+        <div class="tests">
+          <div class="tests-row" id="test-buttons">
+            <button type="button" class="btn small" data-test="chat">Message</button>
+            <button type="button" class="btn small" data-test="reply">Reply</button>
+            <button type="button" class="btn small" data-test="sub">Sub</button>
+            <button type="button" class="btn small" data-test="resub">Resub</button>
+            <button type="button" class="btn small" data-test="giftsub">Gift subs</button>
+            <button type="button" class="btn small" data-test="host">Raid</button>
+            <button type="button" class="btn small" data-test="kicks">Kicks</button>
+            <button type="button" class="btn small" data-test="reward">Reward</button>
+            <button type="button" class="btn small" data-test="pin">Pin</button>
+          </div>
+          <div class="tests-row">
+            <label class="check"><input type="checkbox" id="test-obs"> Send tests to OBS too</label>
+            <span class="spacer"></span>
+            <button type="button" class="btn small ghost" id="clear-btn">Clear overlay</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel feed-panel">
+        <div class="panel-head">
+          <h2>Live chat</h2>
+          <span class="muted small" id="feed-note">Hover a message for actions</span>
+        </div>
+        <div id="feed" class="feed"><p class="empty">Messages will show up here once you connect.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="obs-dialog">
+    <form method="dialog" class="dialog-body">
+      <h2>Add the overlay to OBS</h2>
+      <ol>
+        <li>In OBS, click <b>+</b> under <b>Sources</b> and pick <b>Browser</b>.</li>
+        <li>Paste this URL:
+          <div class="copy-row"><input id="obs-url" readonly><button type="button" class="btn small primary" id="copy-url">Copy</button></div>
+        </li>
+        <li>Set width <b>400</b> and height <b>700</b> (any size works; chat fills the box).</li>
+        <li>Leave “Custom CSS” empty, and turn <b>off</b> “Shutdown source when not visible”.</li>
+      </ol>
+      <h3>Optional: this dashboard inside OBS</h3>
+      <p>Docks → Custom Browser Docks… → name it “Chat Overlay” and use:</p>
+      <div class="copy-row"><input id="dock-url" readonly><button type="button" class="btn small" id="copy-dock">Copy</button></div>
+      <p class="muted small">Keep the <b>start.bat</b> window open while you stream; it's what connects to Kick.</p>
+      <div class="dialog-actions"><button class="btn primary">Done</button></div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="/dashboard/dashboard.js"></script>
+</body>
+</html>
