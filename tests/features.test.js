@@ -113,6 +113,27 @@ test('avatars: one lookup per chatter, at most 3 at a time, only https pictures'
   }
 });
 
+test('avatars: when too many wait, the oldest is dropped and retried next time', async () => {
+  const realFetch = globalThis.fetch;
+  const held = [];
+  globalThis.fetch = () => new Promise((resolve) => held.push(resolve));
+  try {
+    const { avatarUrl } = feature('avatars').def;
+    for (let i = 0; i < 3; i++) avatarUrl('xqc', `busy${i}`); // fill the 3 running slots
+    const oldest = avatarUrl('xqc', 'w0');
+    for (let i = 1; i <= 50; i++) avatarUrl('xqc', `w${i}`); // 51 waiting: w0 is dropped
+    assert.equal(await oldest, null);
+    assert.notEqual(avatarUrl('xqc', 'w0'), oldest, 'w0 gets a fresh lookup');
+  } finally {
+    // Finish every queued lookup while the fake fetch is still in place.
+    while (held.length) {
+      held.shift()({ ok: false });
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    globalThis.fetch = realFetch;
+  }
+});
+
 test('mod sync removes deleted messages', () => {
   const f = feature('mod-sync');
   const deleted = [];

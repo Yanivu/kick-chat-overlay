@@ -3,14 +3,15 @@
 // once (the same request Kick's own chat makes for its user cards).
 (() => {
   const MAX_PARALLEL = 3; // keeps a busy chat from flooding Kick with lookups
+  const MAX_WAITING = 50; // in a very busy chat, older lookups are dropped (newest go first)
   const cache = new Map(); // lower-case username -> Promise<picture URL | null>
-  const waiting = [];
+  const waiting = []; // { key, run, resolve }
   let running = 0;
 
   function pump() {
     while (running < MAX_PARALLEL && waiting.length) {
       running++;
-      waiting.shift()().finally(() => {
+      waiting.pop().run().finally(() => {
         running--;
         pump();
       });
@@ -22,10 +23,16 @@
     const key = username.toLowerCase();
     if (!cache.has(key)) {
       cache.set(key, new Promise((resolve) => {
-        waiting.push(() => fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/users/${encodeURIComponent(username)}`)
+        const run = () => fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(channelSlug)}/users/${encodeURIComponent(username)}`)
           .then((r) => (r.ok ? r.json() : null))
           .then((user) => resolve(/^https:\/\//.test(user?.profile_pic || '') ? user.profile_pic : null))
-          .catch(() => resolve(null)));
+          .catch(() => resolve(null));
+        waiting.push({ key, run, resolve });
+        if (waiting.length > MAX_WAITING) {
+          const dropped = waiting.shift();
+          cache.delete(dropped.key); // looked up again if they chat again
+          dropped.resolve(null);
+        }
         pump();
       }));
     }
@@ -58,17 +65,12 @@
       const box = document.createElement('span');
       box.className = `avatar avatar-${s.shape}`;
       if (s.letter) box.textContent = [...username][0].toUpperCase();
+      // An empty box stays (see-through) so names line up and don't jump when a lookup finishes.
       name.parentElement.prepend(box);
       const channel = api.channel();
-      if (!channel) {
-        if (!s.letter) box.remove();
-        return;
-      }
+      if (!channel) return;
       avatarUrl(channel.slug, username).then((url) => {
-        if (!url) {
-          if (!s.letter) box.remove();
-          return;
-        }
+        if (!url) return;
         const img = document.createElement('img');
         img.src = url;
         img.alt = '';
