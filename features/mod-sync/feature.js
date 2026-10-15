@@ -1,4 +1,4 @@
-export default {
+KO.register('mod-sync', {
   name: 'Mod sync',
   description: 'When your mods delete a message, ban/time out someone, or clear chat on Kick, the overlay follows along.',
   order: 50,
@@ -14,4 +14,4 @@ export default {
     else if (evt.type === 'ban' && s.banned) api.deleteUserMessages(evt.user);
     else if (evt.type === 'clear' && s.cleared) api.clearOverlay();
   },
-};
+});

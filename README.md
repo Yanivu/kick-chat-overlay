@@ -1,32 +1,18 @@
 # Kick Chat Overlay
 
-A chat overlay for OBS that shows your **Kick.com** chat on stream, with a dashboard to customize it live. Every extra (filters, 7TV emotes, alerts…) is a small **feature** you can turn on or off, and you can add your own at any time by dropping a folder into `features/`.
+A chat overlay for OBS that shows your **Kick.com** chat on stream, with a dashboard to customize it. Nothing needs to run in the background: OBS opens the overlay straight from this folder and it connects to Kick by itself. Every extra (filters, 7TV emotes, alerts…) is a small **feature** you can turn on or off, and you can add your own anytime.
 
-```
-Kick chat ──(websocket)──► local server (start.bat) ──► OBS browser source  (/overlay)
-                                     ▲
-                                     └── dashboard in your browser or an OBS dock  (/dashboard)
-```
+## Set it up
 
-## Start it
+1. Double-click **`Dashboard.html`**. It opens in your browser (Chrome or Edge work best).
+2. Type your Kick channel name and click **Set channel**. The preview starts showing your chat.
+3. Change anything you like; the preview updates as you go.
+4. Click **Copy OBS link**.
+5. In OBS: **Sources → + → Browser**. Leave **Local file** unticked, paste the link into **URL**, set width `400` and height `700`.
 
-1. Install **Node.js 22 or newer** (LTS) from [nodejs.org](https://nodejs.org) if you don't have it.
-2. Double-click **`start.bat`**. A window opens and the dashboard opens in your browser.
-   (Or run `npm start` and open http://localhost:3737/dashboard.)
-3. Type your Kick channel name and click **Connect**.
+**Changed settings later?** Copy the link again and paste it over the old one in the Browser source (double-click the source in OBS). Your settings live inside the link, so the dashboard shows an orange notice until you do.
 
-Keep the `start.bat` window open while you stream. Your settings are saved in `data/settings.json`, and the server reconnects to your channel on its own the next time you start it.
-
-## Add it to OBS
-
-1. **Sources → + → Browser**
-2. URL: `http://localhost:3737/overlay`
-3. Width `400`, height `700` (any size works; chat fills the box).
-4. Turn **off** "Shutdown source when not visible", so messages keep arriving while the scene is hidden.
-
-**Dashboard inside OBS (optional):** Docks → Custom Browser Docks… → name `Chat Overlay`, URL `http://localhost:3737/dashboard`.
-
-The **Add to OBS** button in the dashboard has copy buttons for both URLs.
+The link points to this folder on this PC. If OBS runs on a different computer, put this folder on that computer and open `Dashboard.html` there.
 
 ## What's included
 
@@ -38,58 +24,36 @@ The **Add to OBS** button in the dashboard has copy buttons for both URLs.
 | **Highlights** | Highlight mentions of you, keywords, or chosen users; tag first-time chatters; color-code roles |
 | **Chat alerts** | Subs, resubs, gifted subs, raids, Kicks and channel point rewards appear as highlighted rows |
 | **Mod sync** | Messages deleted on Kick, banned/timed-out users and chat clears disappear from the overlay |
-| **Spotlight** | Hover any message in the dashboard's Live chat and click **★ Spotlight** to show it big on stream |
 | **Pinned message** | When a message is pinned in Kick chat, it shows as a banner |
 | **Custom CSS** | Write your own CSS for complete control (off by default) |
 
-### Dashboard tips
+The **test buttons** under the preview send fake messages, subs, raids and more. They only appear in the preview, never in OBS.
 
-- **Test buttons** under the preview send fake messages, subs, raids and more. They only show in the preview unless you tick *Send tests to OBS too*.
-- **Hide** on a Live chat message removes it from the overlay. Messages your filters hid are shown dimmed with a tag saying which feature hid them.
-- **Export / Import** saves all your settings to a file, which is handy for backups or for moving to another PC.
+Role badges use Kick's own icons, and gift-sub badges change with the number of gifts, like on Kick.
 
 ## Add your own features
 
 1. Copy `features/_template` to a new folder, e.g. `features/my-feature`.
-2. Edit `feature.js` (server side: settings, message hooks, buttons) and optionally `overlay.js` / `overlay.css` (what shows in OBS).
-3. Click **↻** next to *Features* in the dashboard. No restart needed.
+2. Edit its `feature.js` (and `overlay.css` if you want styles).
+3. Add the folder name to `features/index.js`.
+4. Refresh the dashboard (F5), and refresh the Browser source in OBS.
 
-The dashboard builds the settings page from your feature's `settings` list automatically. If your feature has a bug, the dashboard shows the error and the file/line instead of crashing.
+The dashboard builds the settings page from your feature's `settings` list automatically. If your feature has a bug, it shows an error instead of breaking the overlay. See **[FEATURES.md](FEATURES.md)** for the full guide.
 
-See **[FEATURES.md](FEATURES.md)** for the full API and examples.
+## Good to know
 
-## Other options
-
-| Setting | How |
-|---|---|
-| Different port | `set PORT=4000` before `start.bat` (or `PORT=4000 npm start`) |
-| OBS on another computer | `set HOST=0.0.0.0` and use `http://<this-pc-ip>:3737/overlay` in OBS |
-| Show a warning in the overlay when the server is down | add `?debug` to the overlay URL (don't use this on stream) |
-| Run the tests | `npm test` |
-| Refresh Kick's badge icons (if Kick redesigns them) | `npm run update-badges` |
-
-## How it connects to Kick
-
-Kick has no official chat API. Like other chat tools, this app does what Kick's own website does: it looks up your channel at `kick.com/api/v2/channels/<name>`, asks `web.kick.com` for the current realtime credentials, and listens to the public chat channels over a Pusher websocket. It only reads public chat; it never logs in or posts messages.
-
-If Kick changes how this works, only `src/kick.js` (connection) and `src/normalize.js` (message format) should need updates. If chat stops arriving, check the `start.bat` window for errors.
+- **Troubleshooting:** right-click the Browser source in OBS → **Interact** shows the overlay; the dashboard preview behaves the same way, so problems usually show up there first. Press F12 in the dashboard to see errors.
+- **Kick changes:** Kick has no official chat API. The overlay listens to the same public chat feed Kick's website uses. If chat ever stops arriving, Kick probably changed something; see `CLAUDE.md` for what to update.
+- **Node.js** is only needed for development: `npm test` runs the tests, and `npm run update-badges` re-downloads Kick's badge icons if Kick redesigns them.
 
 ## Project layout
 
 ```
-server.js            starts everything
-start.bat            double-click launcher for Windows
-src/
-  kick.js            Kick connection (lookup, realtime config, auto-reconnect)
-  normalize.js       Kick payloads → clean messages and events
-  parts.js           message text → text / emote / mention / link parts
-  features.js        loads features/ and runs their hooks
-  settings.js        saves and validates settings (data/settings.json)
-  app.js             HTTP API, live updates (Server-Sent Events), message pipeline
+Dashboard.html       shortcut to the dashboard
 public/
-  overlay/           the OBS page
+  overlay/           the page OBS shows
   dashboard/         the dashboard
-  shared/            message rendering used by both
-features/            one folder per feature (see FEATURES.md)
+  shared/            Kick connection, message parsing, settings, rendering
+features/            one folder per feature, plus index.js listing them
 tests/               npm test
 ```

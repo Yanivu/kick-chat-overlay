@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tokenize, finalizeParts, mapText, textOf, hasLink } from '../src/parts.js';
-import { normalize } from '../src/normalize.js';
-import { coerceValue, SettingsStore } from '../src/settings.js';
+import '../public/shared/parts.js';
+import '../public/shared/normalize.js';
+import '../public/shared/settings.js';
+
+const { tokenize, finalizeParts, mapText, textOf, hasLink, normalize, coerceValue, featureState, encodeConfig, decodeConfig } = globalThis.KO;
 
 const sender = (extra = {}) => ({
   id: 7,
@@ -76,18 +78,4 @@ test('coerceValue validates every field type', () => {
   assert.equal(coerceValue({ type: 'select', options: ['a', { value: 'b' }], default: 'a' }, 'b'), 'b');
   assert.equal(coerceValue({ type: 'select', options: ['a'], default: 'a' }, 'zzz'), 'a');
   assert.deepEqual(coerceValue({ type: 'list', default: [] }, ' one \n\n two '), ['one', 'two']);
-});
-
-test('SettingsStore fills defaults and keeps core features on', () => {
-  const store = new SettingsStore('unused.json', { warn() {} });
-  const feature = { id: 'x', core: false, settings: [{ key: 'size', type: 'range', min: 1, max: 5, default: 3 }] };
-  assert.deepEqual(store.getFeature(feature), { enabled: true, values: { size: 3 } });
-  store.save = () => {};
-  store.setValues(feature, { size: 50, unknown: 1 });
-  assert.deepEqual(store.getFeature(feature).values, { size: 5 });
-  store.setEnabled(feature, false);
-  assert.equal(store.getFeature(feature).enabled, false);
-  const core = { id: 'c', core: true, settings: [] };
-  store.setEnabled(core, false);
-  assert.equal(store.getFeature(core).enabled, true);
 });

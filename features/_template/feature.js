@@ -2,63 +2,58 @@
 // FEATURE TEMPLATE
 //
 // 1. Copy this whole folder and rename the copy (e.g. features/my-feature).
-//    Folders starting with "_" are ignored, which is why this one never loads.
-// 2. Edit the files. Delete overlay.js / overlay.css if you don't need them.
-// 3. In the dashboard, click ↻ next to "Features". Your feature shows up with
-//    a settings page generated from `settings` below.
+// 2. Change 'my-feature' below to the folder name, and edit the rest.
+// 3. Add the folder name to features/index.js.
+// 4. Refresh the dashboard (F5). Your feature shows up with a settings page
+//    generated from `settings` below.
 //
-// Full reference: FEATURES.md in the project folder.
+// Folders starting with "_" are never loaded. Full reference: FEATURES.md.
+// Everything runs inside the overlay page (and the dashboard preview).
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default {
-  name: 'My feature',
-  description: 'One sentence shown at the top of the settings page.',
-  order: 80, // position in the sidebar (lower = higher up)
-  enabledByDefault: true,
+// Wrap in a function so your variables don't clash with other features.
+(() => {
+  KO.register('my-feature', {
+    name: 'My feature',
+    description: 'One sentence shown at the top of the settings page.',
+    order: 80, // position in the sidebar and in the message pipeline (lower = earlier)
+    enabledByDefault: true,
+    css: true, // load overlay.css from this folder while the feature is on
 
-  // Each entry becomes a control in the dashboard. Types:
-  // text, textarea, number, range, toggle, color, select, list
-  settings: [
-    { key: 'greeting', type: 'text', label: 'Greeting', default: 'Welcome' },
-    { key: 'color', type: 'color', label: 'Color', default: '#53fc18' },
-    { key: 'words', type: 'list', label: 'Trigger words', help: 'One per line' },
-  ],
+    // Each entry becomes a control in the dashboard. Types:
+    // text, textarea, number, range, toggle, color, select, list
+    settings: [
+      { key: 'color', type: 'color', label: 'Color', default: '#53fc18' },
+      { key: 'words', type: 'list', label: 'Trigger words', help: 'One per line' },
+    ],
 
-  // Buttons on this feature's settings page.
-  actions: {
-    hello: {
-      label: 'Say hello',
-      run(payload, api) {
-        api.sendMessage({ kind: 'event', user: { name: 'Overlay' }, text: '', meta: { icon: '👋', headline: api.settings().greeting } });
-        return 'Sent!'; // shown as a toast in the dashboard
-      },
+    // Feature turned on (or overlay loaded). onSettings runs right after.
+    start(api) {},
+
+    // Feature turned off. Undo anything start/onSettings added to the page.
+    stop(api) {},
+
+    // Settings changed (and once after start).
+    onSettings(values, api) {
+      api.setVar('--my-feature-color', values.color);
     },
-  },
 
-  // Buttons on each message in the dashboard's Live chat panel.
-  messageActions: {},
+    // The overlay connected to a Kick channel.
+    onChannel(channel, api) {},
 
-  // Runs when the feature is turned on (and at server start if it's on).
-  start(api) {},
+    // Every chat message passes through here, in `order`. Change it and
+    // return it, or return null to hide it.
+    onMessage(msg, api) {
+      const words = api.settings().words.map((w) => w.toLowerCase());
+      if (words.some((w) => msg.text.toLowerCase().includes(w))) msg.classes.push('my-feature-hit');
+      return msg;
+    },
 
-  // Runs when it's turned off or features are reloaded.
-  stop(api) {},
+    // A message element is about to appear. Decorate it, or return false to skip it.
+    onRender(msg, el, api) {},
 
-  // Runs when the dashboard connects to a Kick channel.
-  onChannel(channel, api) {},
-
-  // Runs after this feature's settings change.
-  onSettings(values, api) {},
-
-  // Every chat message passes through here (in `order`). Change it and return
-  // it, or return null to hide it from the overlay.
-  onMessage(msg, api) {
-    const words = api.settings().words.map((w) => w.toLowerCase());
-    if (words.some((w) => msg.text.toLowerCase().includes(w))) msg.classes.push('my-feature-hit');
-    return msg;
-  },
-
-  // Kick events: sub, resub, giftsub, host, kicks, reward, delete, ban,
-  // unban, clear, pin, unpin, other.
-  onKickEvent(evt, api) {},
-};
+    // Kick events: sub, resub, giftsub, host, kicks, reward, delete, ban,
+    // unban, clear, pin, unpin, other.
+    onKickEvent(evt, api) {},
+  });
+})();

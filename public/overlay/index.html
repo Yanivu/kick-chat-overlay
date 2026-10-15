@@ -4,13 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kick Chat Overlay</title>
-  <link rel="stylesheet" href="/overlay/overlay.css">
+  <link rel="stylesheet" href="overlay.css">
   <link id="font-link" rel="stylesheet" href="data:text/css,">
 </head>
 <body>
   <div id="chat" class="chat"></div>
   <div id="stage"></div>
-  <div id="offline" hidden>Overlay server not reachable — is start.bat running?</div>
-  <script type="module" src="/overlay/overlay.js"></script>
+  <!-- Plain scripts (not modules) so OBS can open this page straight from disk. -->
+  <script src="../shared/parts.js"></script>
+  <script src="../shared/normalize.js"></script>
+  <script src="../shared/settings.js"></script>
+  <script src="../shared/features.js"></script>
+  <script src="../shared/kick.js"></script>
+  <script src="../shared/testdata.js"></script>
+  <script src="../shared/fonts.js"></script>
+  <script src="../shared/badges.js"></script>
+  <script src="../shared/render.js"></script>
+  <script src="overlay.js"></script>
 </body>
 </html>

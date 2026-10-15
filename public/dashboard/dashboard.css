@@ -153,46 +153,16 @@ textarea { height: auto; min-height: 90px; padding: 8px 10px; resize: vertical; 
 .preview-wrap iframe { width: 100%; height: 100%; border: 0; display: block; }
 .tests { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .tests-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.steps { margin: 0 0 10px; padding-left: 20px; line-height: 1.55; }
+.steps li { margin-bottom: 4px; }
+.obs-url { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); }
 
-.feed-panel { display: flex; flex-direction: column; }
-.feed { height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding-right: 2px; }
-.feed .empty { color: var(--muted); text-align: center; margin: auto; padding: 20px; }
-.feed-row { position: relative; padding: 5px 8px; border-radius: 6px; line-height: 1.4; }
-.feed-row:hover, .feed-row:focus-within { background: var(--surface-2); }
-.feed-row .msg { background: none !important; padding: 0; font-size: 13px; overflow-wrap: anywhere; }
-.feed-row .name { color: var(--user-color); font-weight: 700; }
-.feed-row .emote { height: 22px; vertical-align: middle; }
-.feed-row .badges { display: inline-flex; gap: 3px; margin-right: 4px; vertical-align: -3px; }
-.feed-row .badge { width: 16px; height: 16px; display: inline-flex; }
-.feed-row .badge img { width: 100%; height: 100%; object-fit: contain; }
-.feed-row .msg-reply { font-size: 11px; color: var(--muted); }
-.feed-row .mention { color: var(--accent); font-weight: 600; }
-.feed-row .event-icon { margin-right: 4px; }
-.feed-row .kind-event .event-head { font-weight: 600; }
-.feed-row .msg-text { word-break: break-word; }
-.feed-row .emote-stack { display: inline-grid; vertical-align: middle; }
-.feed-row .emote-stack > .emote { grid-area: 1 / 1; }
-.feed-row.dim .msg { opacity: .45; }
-.feed-row .tags { display: flex; gap: 4px; margin-top: 2px; }
-.tag { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 5px; border-radius: 4px; background: var(--surface-3); color: var(--muted); }
-.tag.hidden { color: var(--warn); }
-.tag.removed { color: var(--danger); }
-.feed-actions { position: absolute; top: 3px; right: 4px; display: none; gap: 4px; }
-.feed-row:hover .feed-actions, .feed-row:focus-within .feed-actions { display: flex; }
-.feed-actions .btn { height: 24px; padding: 0 8px; font-size: 11px; background: var(--surface-3); }
+.changed {
+  padding: 8px 16px; text-align: center;
+  background: rgba(255, 176, 32, .12); border-bottom: 1px solid rgba(255, 176, 32, .4); color: #ffd58a;
+}
 
-/* ---------- Dialog & toast ---------- */
-
-dialog { max-width: 560px; width: calc(100% - 32px); padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); }
-dialog::backdrop { background: rgba(0, 0, 0, .6); }
-.dialog-body { padding: 22px 24px; }
-.dialog-body h2 { font-size: 18px; text-transform: none; letter-spacing: 0; color: var(--text); margin-bottom: 12px; }
-.dialog-body h3 { font-size: 14px; margin: 18px 0 6px; }
-.dialog-body ol { padding-left: 20px; line-height: 1.6; }
-.dialog-body li { margin-bottom: 6px; }
-.copy-row { display: flex; gap: 6px; margin: 6px 0; }
-.copy-row input { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
-.dialog-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+/* ---------- Toast ---------- */
 
 .toast {
   position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20;

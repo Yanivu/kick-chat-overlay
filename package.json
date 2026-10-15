@@ -1,13 +1,10 @@
 {
   "name": "kick-chat-overlay",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "OBS chat overlay for Kick.com with a live dashboard and drop-in features",
+  "description": "OBS chat overlay for Kick.com with a dashboard and drop-in features; runs without a server",
   "type": "module",
-  "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch-path=src --watch-path=server.js server.js",
     "test": "node --test",
     "update-badges": "node scripts/update-kick-badges.mjs"
   },

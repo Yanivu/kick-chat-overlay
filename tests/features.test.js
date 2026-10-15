@@ -1,0 +1,79 @@
+// Loads the real browser scripts and feature files into Node (they attach to globalThis.KO).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import '../public/shared/parts.js';
+import '../public/shared/normalize.js';
+import '../public/shared/settings.js';
+import '../public/shared/features.js';
+import '../public/shared/fonts.js';
+import '../features/index.js';
+
+const KO = globalThis.KO;
+for (const id of KO.featureList) await import(`../features/${id}/feature.js`);
+const feature = (id) => KO.features.find((f) => f.id === id);
+
+/** Minimal stand-in for the api object overlay.js gives each feature. */
+function fakeApi(f, config = { features: {} }, extra = {}) {
+  const sent = [];
+  return { sent, settings: () => KO.featureState(f, config).values, channel: () => null, sendMessage: (m) => sent.push(m), ...extra };
+}
+
+const chat = (text, name = 'viewer') => KO.normalize('App\\Events\\ChatMessageEvent', { id: 'x', content: text, type: 'message', sender: { id: 1, username: name, identity: { badges: [] } } }).msg;
+
+test('every listed feature registers without errors', () => {
+  for (const id of KO.featureList) {
+    assert.ok(feature(id), `${id} did not register`);
+    assert.equal(feature(id).error, null, `${id}: ${feature(id).error}`);
+  }
+});
+
+test('settings survive the link round trip, and defaults stay out of it', () => {
+  const config = { channel: 'xqc', features: { appearance: { values: { fontSize: 30, textColor: '#ff0000' } }, filters: { enabled: false } } };
+  const encoded = KO.encodeConfig(config, KO.features);
+  assert.match(encoded, /^[A-Za-z0-9_-]+$/, 'link-safe characters only');
+  const back = KO.decodeConfig(encoded);
+  assert.equal(back.channel, 'xqc');
+  assert.equal(KO.featureState(feature('appearance'), back).values.fontSize, 30);
+  assert.equal(KO.featureState(feature('filters'), back).enabled, false);
+  assert.deepEqual(JSON.parse(Buffer.from(encoded, 'base64url').toString()), {
+    c: 'xqc',
+    f: { appearance: { v: { fontSize: 30, textColor: '#ff0000' } }, filters: { e: 0 } },
+  });
+  assert.deepEqual(KO.decodeConfig(KO.encodeConfig({ channel: '', features: {} }, KO.features)), { channel: '', features: {} });
+});
+
+test('a tampered or broken link falls back to safe values', () => {
+  const evil = Buffer.from(JSON.stringify({ c: '../x', f: { appearance: { v: { fontSize: 9999, textColor: 'red;}' } } } })).toString('base64url');
+  const config = KO.decodeConfig(evil);
+  assert.equal(config.channel, '');
+  const { values } = KO.featureState(feature('appearance'), config);
+  assert.equal(values.fontSize, 64);
+  assert.equal(values.textColor, '#ffffff');
+  assert.deepEqual(KO.decodeConfig('%%%not base64'), { channel: '', features: {} });
+});
+
+test('filters hide commands and bots, and censor blocked words', () => {
+  const f = feature('filters');
+  const api = fakeApi(f, { features: { filters: { values: { blockedWords: ['darn'] } } } });
+  assert.equal(f.def.onMessage(chat('!points'), api), null);
+  assert.equal(f.def.onMessage(chat('hi', 'BotRix'), api), null);
+  const kept = f.def.onMessage(chat('well darn it'), api);
+  assert.equal(KO.textOf(kept.parts), 'well **** it');
+});
+
+test('chat alerts turn a gift event into an event row', () => {
+  const f = feature('chat-alerts');
+  const api = fakeApi(f);
+  const evt = KO.normalize('GiftedSubscriptionsEvent', { gifter_username: 'Gen', gifted_usernames: ['a', 'b'] }).evt;
+  f.def.onKickEvent(evt, api);
+  assert.equal(api.sent.length, 1);
+  assert.equal(api.sent[0].kind, 'event');
+  assert.equal(api.sent[0].meta.headline, 'gifted 2 subs!');
+});
+
+test('mod sync removes deleted messages', () => {
+  const f = feature('mod-sync');
+  const deleted = [];
+  f.def.onKickEvent({ type: 'delete', messageId: 'm1' }, fakeApi(f, undefined, { deleteMessage: (id) => deleted.push(id) }));
+  assert.deepEqual(deleted, ['m1']);
+});

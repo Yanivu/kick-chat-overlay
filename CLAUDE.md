@@ -1,35 +1,37 @@
 # Kick Chat Overlay: notes for Claude
 
-OBS browser-source chat overlay for Kick.com, plus a live dashboard and a drop-in feature system. User docs: README.md (setup, OBS) and FEATURES.md (feature API). Read those first.
+OBS browser-source chat overlay for Kick.com with a dashboard and a drop-in feature system. **No server**: OBS loads `public/overlay/index.html` from disk via a `file:///…#c=<settings>` link, and the page connects to Kick itself. User docs: README.md (setup, OBS) and FEATURES.md (feature API). Read those first.
 
 ## Run / test
 
-- `npm start` → http://localhost:3737/dashboard and /overlay. `PORT`, `HOST`, `DATA_DIR` env vars are supported (use `DATA_DIR` in tests so the user's `data/settings.json` isn't touched).
-- `npm test` uses Node's built-in test runner (tests/). Keep it green.
-- No npm dependencies on purpose (Node ≥ 22: global fetch/WebSocket). Don't add any without a strong reason.
-- Visual checks: drive headless Chrome over the DevTools protocol (Page.navigate + Page.captureScreenshot). `chrome --screenshot` crashes on this page because of the open SSE stream.
+- Open `Dashboard.html` (→ `public/dashboard/index.html`) in Chrome/Edge. It shows a live preview iframe of the overlay and the "Copy OBS link" button.
+- `npm test` uses Node's built-in test runner (tests/). It imports the browser scripts for their side effects and reads `globalThis.KO`. Keep it green.
+- No npm dependencies on purpose. Node is only for tests and `npm run update-badges`.
+- Visual checks: drive headless Chrome over the DevTools protocol (Page.navigate to the `file:///` URL + Page.captureScreenshot). `chrome --screenshot` crashes on this page because of the open websocket.
 
 ## Architecture
 
-Kick websocket → `src/kick.js` → `src/normalize.js` → `src/app.js` pipeline → each enabled feature's `onMessage` (in `order`) → history + SSE broadcast → `public/overlay` (OBS) and `public/dashboard`.
-- Features live in `features/<id>/` (`feature.js` server side, optional `overlay.js`/`overlay.css` browser side). `features/_template` is ignored (leading underscore). The dashboard settings UI is generated from each feature's `settings` schema (`public/dashboard/form.js`).
-- `public/shared/render.js` renders messages for both overlay and dashboard. Chat text only via textContent, never innerHTML.
-- Settings: `data/settings.json` (gitignored), validated by `src/settings.js`.
-- API protections in `src/app.js` `checkTrusted`: loopback Host header unless `HOST` is set; non-GET requests need a JSON content-type and a same-origin Origin. Keep these.
+- All browser code is **plain scripts, not ES modules**: Chrome blocks module scripts on `file://` pages. Each shared file is an IIFE that attaches to `globalThis.KO`; features call `KO.register('<id>', {...})` and must wrap their code in an IIFE (plain scripts share one global scope).
+- `public/shared/`: `kick.js` (Pusher connection), `normalize.js` (Kick payloads → messages/events), `parts.js` (text/emote/mention/link parts), `settings.js` (schema validation, link encode/decode), `features.js` (registry + loader), `render.js` (message DOM, textContent only), `badges.js`, `fonts.js`, `testdata.js`.
+- `public/overlay/overlay.js`: reads settings from `location.hash` (`c=` base64url JSON with only non-default values, `p=` preview background), starts/stops features, runs hooks: onMessage → finalizeParts → render → onRender. Re-applies on `hashchange`, which is how the dashboard preview updates live.
+- Dashboard ↔ preview iframe: settings via the iframe's URL hash; test events / clear via `postMessage` (`ko-test`, `ko-clear`); connection status back via `ko-status`.
+- `features/index.js` lists the feature folders (a page can't list a directory).
+- The link is the only trust boundary: `decodeConfig` + `featureState` coerce every value against the schema.
 
 ## Kick gotchas (learned the hard way)
 
-- Kick has no official chat API. The Pusher key is fetched at runtime from `POST https://web.kick.com/api/v1/realtime/channels/{channelId}/chat/connection` with `accepted_providers: [{provider:'pusher'}]`. The old widely published key (32cbd69e…) stopped working in Oct 2026. Asking for both providers returns Kick's newer Centrifugo server instead; if Kick ever drops Pusher, that's the migration path.
-- Don't send a fake browser User-Agent to kick.com: Cloudflare answers 403 "Request blocked by security policy". Node's default UA works.
-- Channel lookup: `GET https://kick.com/api/v2/channels/{slug}` (CORS-open). Chat events are on `chatrooms.{chatroomId}.v2`; gifted subs and rewards on `chatroom_{chatroomId}`; hosts/raids on `chatrooms.{chatroomId}`; Kicks on `channel_{channelId}`. Kicks/reward payload fields were inferred from Kick's web bundle and not yet seen live; normalize.js reads them defensively.
-- Role badges have no image URLs in payloads. `scripts/update-kick-badges.mjs` (`npm run update-badges`) extracts Kick's own SVG icons from kick.com's JS bundles into `public/shared/kick-badges/`. It adds `xmlns:xlink` (the founder badge breaks without it). Sub-gifter tiers are in `public/shared/badges.js`.
+- Kick has no official chat API. The overlay uses Pusher key `34bf7a0ff419a2a775b9`, cluster `us2`, hardcoded in `public/shared/kick.js`, because the browser can't call Kick's config endpoint (no CORS). If Kick rotates it (console shows `pusher error 4001`), get the new one with: `POST https://web.kick.com/api/v1/realtime/channels/{channelId}/chat/connection` body `{"client":{"id":"<uuid>","type":"web"},"capabilities":{"accepted_providers":[{"provider":"pusher"}]}}` from Node/curl. The old widely published key (32cbd69e…) died in Oct 2026. Kick is also moving to Centrifugo (ask for both providers to see it); that's the migration path if Pusher goes away.
+- Kick's channel API and 7TV both allow CORS from any origin, including `null` (file://). Pusher accepts any Origin.
+- Don't send a fake browser User-Agent to kick.com from Node: Cloudflare answers 403.
+- Chat events are on `chatrooms.{chatroomId}.v2`; gifted subs and rewards on `chatroom_{chatroomId}`; hosts/raids on `chatrooms.{chatroomId}`; Kicks on `channel_{channelId}`. Kicks/reward payload fields were inferred from Kick's web bundle and not yet seen live; normalize.js reads them defensively.
+- Role badges have no image URLs in payloads. `scripts/update-kick-badges.mjs` extracts Kick's own SVG icons into `public/shared/kick-badges/` (adds `xmlns:xlink`, which the founder badge needs).
 - 7TV: `https://7tv.io/v3/users/kick/{kick user_id}` (404 = no 7TV account).
 
 ## Compatibility
 
-Overlay CSS/JS must run in OBS's browser source. OBS 30 ships Chromium 103, so avoid newer CSS such as `color-mix()` and `:has()` in overlay files.
+Overlay CSS/JS must run in OBS's browser source. OBS 30 ships Chromium 103, so avoid newer CSS such as `color-mix()` and `:has()`.
 
-## Open decisions / next steps
+## Status
 
-- The user doesn't want to launch `start.bat` manually. Measured cost of the Node server: ~56–65 MB RAM, ~0% CPU. Proposed options: (1) an OBS script that starts the server hidden when OBS opens and stops it on exit (user leaning this way), (2) hidden autostart at Windows login, (3) a serverless rewrite (overlay connects to Kick directly; loses dashboard Hide/Spotlight and live editing). Not decided yet.
-- OBS was not installed on the original dev PC, so nothing OBS-specific has been tested inside OBS yet.
+- History: v1 had a local Node server (live dashboard edits, Hide/Spotlight from the dashboard). The user chose to drop it so nothing has to run in the background; Spotlight and the dashboard's live chat feed went with it.
+- Not yet tested inside real OBS (OBS wasn't installed on the dev PC): confirm OBS accepts the `file:///…#c=` URL in a Browser source with "Local file" unticked.

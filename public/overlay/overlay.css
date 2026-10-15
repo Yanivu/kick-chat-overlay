@@ -41,18 +41,6 @@ body.preview.bg-dark { background: #0e0e10; }
 body.preview.bg-light { background: #f2f2f2; }
 body.preview.bg-game { background: radial-gradient(circle at 30% 20%, #5b7fbf, transparent 55%), radial-gradient(circle at 80% 70%, #c0692f, transparent 50%), linear-gradient(160deg, #213a2b, #10151f 60%, #2b1d14); }
 
-#offline {
-  position: fixed;
-  top: 8px;
-  left: 8px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: #b91c1c;
-  color: #fff;
-  font: 600 12px system-ui, sans-serif;
-}
-#offline[hidden] { display: none; }
-
 /* ---------- Chat column ---------- */
 
 .chat {
@@ -148,6 +136,6 @@ body.preview.bg-game { background: radial-gradient(circle at 30% 20%, #5b7fbf, t
 @keyframes in-pop { from { opacity: 0; transform: scale(0.85); } }
 @keyframes out-fade { to { opacity: 0; transform: translateY(-6px); } }
 
-/* Layer where features can draw extra things (spotlight, pinned message...). */
+/* Layer where features can draw extra things (e.g. the pinned message banner). */
 #stage { position: absolute; inset: 0; pointer-events: none; }
 .feature-stage { position: absolute; inset: 0; }

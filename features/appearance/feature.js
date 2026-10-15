@@ -1,8 +1,6 @@
-import { FONTS } from '../../public/shared/fonts.js';
-
 // The overlay itself reads these values (public/overlay/overlay.js), so this
 // feature only needs to describe its settings.
-export default {
+KO.register('appearance', {
   name: 'Appearance',
   description: 'How chat looks: fonts, colors, message boxes, animation and layout.',
   core: true,
@@ -19,10 +17,9 @@ export default {
       { value: 'slide-left', label: 'Slide from left' }, { value: 'slide-right', label: 'Slide from right' }, { value: 'pop', label: 'Pop' },
     ] },
     { group: 'Layout', key: 'edge', type: 'range', label: 'Padding around chat', min: 0, max: 60, unit: 'px', default: 10 },
-    { group: 'Layout', key: 'showHistory', type: 'toggle', label: 'Show recent messages when OBS loads the overlay', default: true },
 
     // Text
-    { group: 'Text', key: 'fontFamily', type: 'select', label: 'Font', default: 'Inter', options: FONTS.map((f) => f.name) },
+    { group: 'Text', key: 'fontFamily', type: 'select', label: 'Font', default: 'Inter', options: KO.FONTS.map((f) => f.name) },
     { group: 'Text', key: 'customFont', type: 'text', label: 'Any Google Font (optional)', placeholder: 'e.g. Pacifico', help: 'Overrides the font above. Use the exact name from fonts.google.com.' },
     { group: 'Text', key: 'fontSize', type: 'range', label: 'Text size', min: 10, max: 64, unit: 'px', default: 20 },
     { group: 'Text', key: 'fontWeight', type: 'select', label: 'Message weight', default: '600', options: [{ value: '400', label: 'Regular' }, { value: '500', label: 'Medium' }, { value: '600', label: 'Semi-bold' }, { value: '700', label: 'Bold' }, { value: '800', label: 'Extra bold' }] },
@@ -55,4 +52,4 @@ export default {
     { group: 'Message box', key: 'padding', type: 'range', label: 'Inner padding', min: 0, max: 30, unit: 'px', default: 8 },
     { group: 'Message box', key: 'gap', type: 'range', label: 'Space between messages', min: 0, max: 30, unit: 'px', default: 6 },
   ],
-};
+});

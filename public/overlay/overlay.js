@@ -1,297 +1,296 @@
-import { renderMessage } from '/shared/render.js';
-import { fontHref, fontStack } from '/shared/fonts.js';
+// The OBS overlay. Connects to Kick by itself, runs the enabled features, and
+// draws chat. All settings come from the link: overlay/index.html#c=...
+// (plus &p=<background> when the dashboard shows it as a preview).
+(() => {
+  const KO = globalThis.KO;
+  const chatEl = document.getElementById('chat');
+  const stageEl = document.getElementById('stage');
+  const fontLink = document.getElementById('font-link');
 
-const params = new URLSearchParams(location.search);
-const PREVIEW = params.has('preview');
-// The offline banner would show up on stream, so it's opt-in (?debug).
-const DEBUG = params.has('debug');
-const chatEl = document.getElementById('chat');
-const stageEl = document.getElementById('stage');
-const offlineEl = document.getElementById('offline');
-const fontLink = document.getElementById('font-link');
+  let look = {};
+  let preview = false;
+  let slug = null;
+  const active = new Map(); // feature id -> { f, api, stage, css, values, valuesKey }
+  const live = new Map(); // message id -> { msg, el, born, timer }
+  const giftChunks = new Set();
 
-if (PREVIEW) document.body.classList.add('preview', `bg-${params.get('bg') || 'checker'}`);
+  const kick = new KO.KickChat({
+    onRaw: handleRaw,
+    onChannel: (ch) => each('onChannel', ch),
+    onStatus: (status) => { if (preview) parent.postMessage({ type: 'ko-status', status }, '*'); },
+  });
 
-let look = {};
-let features = new Map(); // id -> info from the server
-let version = 0;
-const modules = new Map(); // id -> { version, mod, ctx, css, stage }
-const live = new Map(); // message id -> { msg, el, born, timer }
+  // ---------- Features ----------
 
-const getJSON = async (url) => {
-  const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  return res.json();
-};
+  const entries = () => KO.features.filter((f) => active.has(f.id)).map((f) => active.get(f.id));
 
-const visible = (m) => !m.hiddenBy && !m.removed && (PREVIEW || !m.previewOnly);
-
-// ---------- Appearance ----------
-
-function hexToRgba(hex, alpha) {
-  let h = String(hex || '#000').replace('#', '');
-  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
-  const n = parseInt(h.slice(0, 6), 16) || 0;
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${Math.max(0, Math.min(1, alpha))})`;
-}
-
-function applyLook(values) {
-  const changed = JSON.stringify(values) !== JSON.stringify(look);
-  look = values || {};
-  const s = document.documentElement.style;
-  s.setProperty('--font', fontStack(look.fontFamily, look.customFont));
-  s.setProperty('--font-size', `${look.fontSize ?? 20}px`);
-  s.setProperty('--font-weight', String(look.fontWeight ?? 600));
-  s.setProperty('--name-weight', String(look.nameWeight ?? 800));
-  s.setProperty('--text-color', look.textColor || '#fff');
-  s.setProperty('--bg', hexToRgba(look.bgColor, (look.bgOpacity ?? 45) / 100));
-  s.setProperty('--radius', `${look.radius ?? 10}px`);
-  s.setProperty('--pad', `${look.padding ?? 8}px`);
-  s.setProperty('--gap', `${look.gap ?? 6}px`);
-  s.setProperty('--edge', `${look.edge ?? 10}px`);
-  s.setProperty('--emote-scale', String(look.emoteScale ?? 1.5));
-  s.setProperty('--accent', look.accentColor || '#53fc18');
-  const href = fontHref(look.fontFamily, look.customFont) || 'data:text/css,';
-  if (fontLink.getAttribute('href') !== href) fontLink.setAttribute('href', href);
-  chatEl.className = [
-    'chat',
-    `dir-${look.direction || 'newest-bottom'}`,
-    `align-${look.align || 'left'}`,
-    `style-${look.bubbleStyle || 'box'}`,
-    `shadow-${look.textShadow || 'soft'}`,
-    `layout-${look.layout || 'inline'}`,
-    look.bigEmoteOnly !== false ? 'big-emotes' : '',
-  ].join(' ');
-  if (changed) rerenderAll();
-}
-
-// ---------- Feature modules ----------
-
-function makeCtx(id, stage) {
-  return {
-    id,
-    preview: PREVIEW,
-    stage,
-    chat: chatEl,
-    get settings() { return features.get(id)?.values || {}; },
-    get data() { return features.get(id)?.clientData ?? null; },
-    get look() { return look; },
-    render: (msg) => renderMessage(msg, look),
-    setVar: (name, value) => document.documentElement.style.setProperty(name, value),
-  };
-}
-
-function callModule(entry, hook, ...args) {
-  const fn = entry?.mod?.[hook];
-  if (typeof fn !== 'function') return undefined;
-  try {
-    return fn.call(entry.mod, ...args, entry.ctx);
-  } catch (err) {
-    console.error(`[${entry.ctx.id}] ${hook} failed`, err);
-    return undefined;
-  }
-}
-
-async function loadModule(f) {
-  const entry = { version, mod: null, ctx: null, css: null, stage: null };
-  modules.set(f.id, entry);
-  if (f.hasCss) {
-    entry.css = document.createElement('link');
-    entry.css.rel = 'stylesheet';
-    entry.css.href = `/features/${encodeURIComponent(f.id)}/overlay.css?v=${version}`;
-    document.head.append(entry.css);
-  }
-  entry.stage = document.createElement('div');
-  entry.stage.className = 'feature-stage';
-  entry.stage.dataset.feature = f.id;
-  stageEl.append(entry.stage);
-  entry.ctx = makeCtx(f.id, entry.stage);
-  if (!f.hasOverlay) return;
-  try {
-    const mod = (await import(`/features/${encodeURIComponent(f.id)}/overlay.js?v=${version}`)).default || {};
-    if (modules.get(f.id) !== entry) return; // unloaded while importing
-    entry.mod = mod;
-    await callModule(entry, 'init');
-    callModule(entry, 'onSettings', f.values);
-    if (f.clientData != null) callModule(entry, 'onData', f.clientData);
-  } catch (err) {
-    console.error(`[${f.id}] overlay.js failed to load`, err);
-  }
-}
-
-function unloadModule(id) {
-  const entry = modules.get(id);
-  if (!entry) return;
-  modules.delete(id);
-  callModule(entry, 'destroy');
-  entry.css?.remove();
-  entry.stage?.remove();
-}
-
-async function syncFeature(f) {
-  const want = f.enabled && !f.error && (f.hasOverlay || f.hasCss);
-  const cur = modules.get(f.id);
-  if (cur && (!want || cur.version !== version)) unloadModule(f.id);
-  if (!want) return;
-  if (!modules.get(f.id)) await loadModule(f);
-  else callModule(modules.get(f.id), 'onSettings', f.values);
-}
-
-async function syncAll(list, newVersion) {
-  version = newVersion;
-  features = new Map(list.map((f) => [f.id, f]));
-  for (const id of [...modules.keys()]) if (!features.has(id)) unloadModule(id);
-  applyLook(features.get('appearance')?.values || {});
-  for (const f of list) await syncFeature(f);
-  rerenderAll();
-}
-
-// ---------- Messages ----------
-
-function build(msg) {
-  const node = renderMessage(msg, look);
-  for (const entry of modules.values()) {
-    if (callModule(entry, 'onMessage', msg, node) === false) return null;
-  }
-  return node;
-}
-
-function place(node) {
-  if (look.direction === 'newest-top') chatEl.prepend(node);
-  else chatEl.append(node);
-}
-
-function schedule(entry) {
-  clearTimeout(entry.timer);
-  const lifetime = Number(look.lifetime) || 0;
-  if (lifetime <= 0) return;
-  const left = lifetime * 1000 - (Date.now() - entry.born);
-  entry.timer = setTimeout(() => removeMessage(entry.msg.id), Math.max(0, left));
-}
-
-function addMessage(msg, animate = true) {
-  if (!visible(msg) || live.has(msg.id)) return;
-  const node = build(msg);
-  if (!node) return;
-  if (animate && look.animation && look.animation !== 'none') node.classList.add('anim-in', `in-${look.animation}`);
-  const entry = { msg, el: node, born: animate ? Date.now() : msg.time || Date.now(), timer: null };
-  live.set(msg.id, entry);
-  place(node);
-  schedule(entry);
-  trim();
-}
-
-function trim() {
-  const max = Number(look.maxMessages) || 20;
-  while (live.size > max) {
-    const [id, entry] = live.entries().next().value;
-    clearTimeout(entry.timer);
-    entry.el.remove();
-    live.delete(id);
-  }
-}
-
-function removeMessage(id) {
-  const entry = live.get(id);
-  if (!entry) return;
-  live.delete(id);
-  clearTimeout(entry.timer);
-  if (!look.animation || look.animation === 'none') return entry.el.remove();
-  entry.el.classList.remove('anim-in');
-  entry.el.classList.add('leaving');
-  setTimeout(() => entry.el.remove(), 400);
-}
-
-let rerenderQueued = false;
-function rerenderAll() {
-  if (rerenderQueued) return;
-  rerenderQueued = true;
-  requestAnimationFrame(() => {
-    rerenderQueued = false;
-    chatEl.replaceChildren();
-    for (const [id, entry] of [...live]) {
-      const node = build(entry.msg);
-      if (!node) { live.delete(id); clearTimeout(entry.timer); continue; }
-      entry.el = node;
-      place(node);
-      schedule(entry);
+  function call(entry, hook, ...args) {
+    const fn = entry.f.def[hook];
+    if (typeof fn !== 'function') return undefined;
+    try {
+      return fn.call(entry.f.def, ...args, entry.api);
+    } catch (err) {
+      console.error(`[${entry.f.id}] ${hook} failed`, err);
+      return undefined;
     }
+  }
+
+  function each(hook, ...args) {
+    for (const e of entries()) call(e, hook, ...args);
+  }
+
+  function makeApi(f, entry) {
+    return {
+      id: f.id,
+      get stage() { return entry.stage; },
+      get preview() { return preview; },
+      settings: () => entry.values,
+      channel: () => kick.channel,
+      render: (msg) => KO.renderMessage(msg, look),
+      setVar: (name, value) => document.documentElement.style.setProperty(name, value),
+      sendMessage: (partial) => processMessage(buildMessage(partial)),
+      deleteMessage: (id) => removeMessage(String(id)),
+      deleteUserMessages: removeUser,
+      clearOverlay: () => { for (const id of [...live.keys()]) removeMessage(id); },
+      log: (...a) => console.log(`[${f.id}]`, ...a),
+    };
+  }
+
+  function start(f, values) {
+    const entry = { f, values, valuesKey: '', css: null, stage: document.createElement('div') };
+    entry.stage.className = 'feature-stage';
+    entry.stage.dataset.feature = f.id;
+    stageEl.append(entry.stage);
+    if (f.css) {
+      entry.css = document.createElement('link');
+      entry.css.rel = 'stylesheet';
+      entry.css.href = `../../features/${encodeURIComponent(f.id)}/overlay.css`;
+      document.head.append(entry.css);
+    }
+    entry.api = makeApi(f, entry);
+    active.set(f.id, entry);
+    call(entry, 'start');
+    if (kick.channel) call(entry, 'onChannel', kick.channel);
+  }
+
+  function stop(id) {
+    const entry = active.get(id);
+    active.delete(id);
+    call(entry, 'stop');
+    entry.stage.remove();
+    entry.css?.remove();
+  }
+
+  // ---------- Settings from the link ----------
+
+  function hexToRgba(hex, alpha) {
+    let h = String(hex || '#000').replace('#', '');
+    if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+    const n = parseInt(h.slice(0, 6), 16) || 0;
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${Math.max(0, Math.min(1, alpha))})`;
+  }
+
+  function applyLook(values) {
+    look = values;
+    const s = document.documentElement.style;
+    s.setProperty('--font', KO.fontStack(look.fontFamily, look.customFont));
+    s.setProperty('--font-size', `${look.fontSize ?? 20}px`);
+    s.setProperty('--font-weight', String(look.fontWeight ?? 600));
+    s.setProperty('--name-weight', String(look.nameWeight ?? 800));
+    s.setProperty('--text-color', look.textColor || '#fff');
+    s.setProperty('--bg', hexToRgba(look.bgColor, (look.bgOpacity ?? 45) / 100));
+    s.setProperty('--radius', `${look.radius ?? 10}px`);
+    s.setProperty('--pad', `${look.padding ?? 8}px`);
+    s.setProperty('--gap', `${look.gap ?? 6}px`);
+    s.setProperty('--edge', `${look.edge ?? 10}px`);
+    s.setProperty('--emote-scale', String(look.emoteScale ?? 1.5));
+    s.setProperty('--accent', look.accentColor || '#53fc18');
+    const href = KO.fontHref(look.fontFamily, look.customFont) || 'data:text/css,';
+    if (fontLink.getAttribute('href') !== href) fontLink.setAttribute('href', href);
+    chatEl.className = [
+      'chat',
+      `dir-${look.direction || 'newest-bottom'}`,
+      `align-${look.align || 'left'}`,
+      `style-${look.bubbleStyle || 'box'}`,
+      `shadow-${look.textShadow || 'soft'}`,
+      `layout-${look.layout || 'inline'}`,
+      look.bigEmoteOnly !== false ? 'big-emotes' : '',
+    ].join(' ');
+  }
+
+  function apply() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const bg = params.get('p');
+    preview = bg !== null;
+    document.body.classList.forEach((c) => { if (c === 'preview' || c.startsWith('bg-')) document.body.classList.remove(c); });
+    if (preview) document.body.classList.add('preview', `bg-${bg || 'checker'}`);
+
+    const config = KO.decodeConfig(params.get('c'));
+    for (const f of KO.features) {
+      if (f.error) continue;
+      const { enabled, values } = KO.featureState(f, config);
+      if (f.id === 'appearance') applyLook(values);
+      if (!enabled) {
+        if (active.has(f.id)) stop(f.id);
+        continue;
+      }
+      if (!active.has(f.id)) start(f, values);
+      const entry = active.get(f.id);
+      const key = JSON.stringify(values);
+      if (entry.valuesKey !== key) {
+        entry.values = values;
+        entry.valuesKey = key;
+        call(entry, 'onSettings', values);
+      }
+    }
+    if (config.channel !== slug) {
+      slug = config.channel;
+      if (slug) kick.connect(slug);
+      else kick.disconnect();
+    }
+    rerenderAll();
+  }
+
+  // ---------- Messages ----------
+
+  function buildMessage(partial = {}) {
+    const text = String(partial.text ?? '');
+    const user = partial.user || {};
+    const name = String(user.name ?? '');
+    return {
+      id: String(partial.id ?? `local-${Date.now()}-${Math.random().toString(36).slice(2)}`),
+      kind: partial.kind === 'event' ? 'event' : 'chat',
+      event: partial.event ?? null,
+      time: Date.now(),
+      user: { id: user.id ?? null, name, slug: String(user.slug || name).toLowerCase(), color: user.color ?? null, badges: user.badges || [], roles: user.roles || [] },
+      text,
+      parts: Array.isArray(partial.parts) ? partial.parts : KO.tokenize(text),
+      reply: partial.reply ?? null,
+      classes: Array.isArray(partial.classes) ? partial.classes : [],
+      flags: partial.flags || {},
+      meta: partial.meta || {},
+    };
+  }
+
+  /** Every message goes through here: features' onMessage (in order) -> screen. */
+  function processMessage(msg) {
+    for (const entry of entries()) {
+      if (typeof entry.f.def.onMessage !== 'function') continue;
+      const r = call(entry, 'onMessage', msg);
+      if (r === null || r === false) return;
+      if (r && typeof r === 'object') msg = r;
+    }
+    msg.parts = KO.finalizeParts(msg.parts || []);
+    addMessage(msg);
+  }
+
+  function handleRaw({ event, data }) {
+    const r = KO.normalize(event, data, kick.channel);
+    if (r.type === 'chat') return processMessage(r.msg);
+    const evt = r.evt;
+    // Big gift-sub bombs arrive in several chunks that share a correlation id.
+    const chunk = evt.chunk;
+    if (chunk?.correlation_id) {
+      const first = !giftChunks.has(chunk.correlation_id);
+      giftChunks.add(chunk.correlation_id);
+      if (chunk.chunk_index >= chunk.total_chunks - 1) giftChunks.delete(chunk.correlation_id);
+      if (!first) return;
+    }
+    each('onKickEvent', evt);
+  }
+
+  function build(msg) {
+    const node = KO.renderMessage(msg, look);
+    for (const entry of entries()) {
+      if (call(entry, 'onRender', msg, node) === false) return null;
+    }
+    return node;
+  }
+
+  function place(node) {
+    if (look.direction === 'newest-top') chatEl.prepend(node);
+    else chatEl.append(node);
+  }
+
+  function schedule(entry) {
+    clearTimeout(entry.timer);
+    const lifetime = Number(look.lifetime) || 0;
+    if (lifetime <= 0) return;
+    const left = lifetime * 1000 - (Date.now() - entry.born);
+    entry.timer = setTimeout(() => removeMessage(entry.msg.id), Math.max(0, left));
+  }
+
+  function addMessage(msg) {
+    if (live.has(msg.id)) return;
+    const node = build(msg);
+    if (!node) return;
+    if (look.animation && look.animation !== 'none') node.classList.add('anim-in', `in-${look.animation}`);
+    const entry = { msg, el: node, born: Date.now(), timer: null };
+    live.set(msg.id, entry);
+    place(node);
+    schedule(entry);
     trim();
-  });
-}
+  }
 
-// ---------- Live connection ----------
+  function trim() {
+    const max = Number(look.maxMessages) || 20;
+    while (live.size > max) {
+      const [id, entry] = live.entries().next().value;
+      clearTimeout(entry.timer);
+      entry.el.remove();
+      live.delete(id);
+    }
+  }
 
-function connect() {
-  const es = new EventSource('/api/events?client=overlay');
-  let first = true;
-  es.addEventListener('hello', async (e) => {
-    offlineEl.hidden = true;
-    const { version: v } = JSON.parse(e.data);
-    if (first && v === version) { first = false; return; }
-    first = false;
-    // Server restarted or features reloaded while we were away.
-    const state = await getJSON('/api/state');
-    await syncAll(state.features, state.version);
-  });
-  es.onerror = () => { offlineEl.hidden = !DEBUG; };
-  es.addEventListener('chat', (e) => addMessage(JSON.parse(e.data)));
-  es.addEventListener('delete', (e) => removeMessage(JSON.parse(e.data).id));
-  es.addEventListener('delete-user', (e) => {
-    const { name, id } = JSON.parse(e.data);
+  function removeMessage(id) {
+    const entry = live.get(id);
+    if (!entry) return;
+    live.delete(id);
+    clearTimeout(entry.timer);
+    if (!look.animation || look.animation === 'none') return entry.el.remove();
+    entry.el.classList.remove('anim-in');
+    entry.el.classList.add('leaving');
+    setTimeout(() => entry.el.remove(), 400);
+  }
+
+  function removeUser(user) {
+    const name = String(typeof user === 'string' ? user : user?.slug || user?.name || '').toLowerCase();
+    const id = typeof user === 'object' ? user?.id ?? null : null;
     for (const [msgId, entry] of [...live]) {
       const u = entry.msg.user || {};
       if ((name && (u.slug === name || u.name?.toLowerCase() === name)) || (id != null && u.id === id)) removeMessage(msgId);
     }
-  });
-  es.addEventListener('clear', () => { for (const id of [...live.keys()]) removeMessage(id); });
-  es.addEventListener('settings', async (e) => {
-    const f = JSON.parse(e.data);
-    features.set(f.id, f);
-    if (f.id === 'appearance') applyLook(f.values);
-    else await syncFeature(f);
-  });
-  es.addEventListener('features', async () => {
-    const state = await getJSON('/api/state');
-    await syncAll(state.features, state.version);
-  });
-  es.addEventListener('feature-event', (e) => {
-    const { feature, type, data } = JSON.parse(e.data);
-    callModule(modules.get(feature), 'onEvent', type, data);
-  });
-  es.addEventListener('feature-data', (e) => {
-    const { feature, data } = JSON.parse(e.data);
-    const f = features.get(feature);
-    if (f) f.clientData = data;
-    callModule(modules.get(feature), 'onData', data);
-  });
-}
-
-if (PREVIEW) {
-  window.addEventListener('message', (e) => {
-    if (e.origin !== location.origin || e.data?.type !== 'preview-bg') return;
-    document.body.className = document.body.className.replace(/\bbg-\S+/g, '').trim();
-    document.body.classList.add(`bg-${e.data.value}`);
-  });
-}
-
-async function boot() {
-  try {
-    const state = await getJSON('/api/state');
-    await syncAll(state.features, state.version);
-    if (look.showHistory !== false) {
-      const { messages } = await getJSON('/api/history');
-      const lifetime = (Number(look.lifetime) || 0) * 1000;
-      for (const m of messages) {
-        if (lifetime && Date.now() - (m.time || 0) > lifetime) continue;
-        addMessage(m, false);
-      }
-    }
-  } catch (err) {
-    console.error('Overlay could not load its settings', err);
-    offlineEl.hidden = !DEBUG;
   }
-  connect();
-}
 
-boot();
+  let rerenderQueued = false;
+  function rerenderAll() {
+    if (rerenderQueued) return;
+    rerenderQueued = true;
+    requestAnimationFrame(() => {
+      rerenderQueued = false;
+      chatEl.replaceChildren();
+      for (const [id, entry] of [...live]) {
+        const node = build(entry.msg);
+        if (!node) { live.delete(id); clearTimeout(entry.timer); continue; }
+        entry.el = node;
+        place(node);
+        schedule(entry);
+      }
+      trim();
+    });
+  }
+
+  // The dashboard preview sends test events and "clear" (OBS never gets these).
+  addEventListener('message', (e) => {
+    if (parent === window || e.source !== parent) return;
+    if (e.data?.type === 'ko-test') handleRaw(KO.makeTest(e.data.kind, kick.channel));
+    if (e.data?.type === 'ko-clear') for (const id of [...live.keys()]) removeMessage(id);
+  });
+
+  KO.loadFeatures('../../features/')
+    .catch((err) => console.error('Could not load features:', err))
+    .finally(() => {
+      apply();
+      addEventListener('hashchange', apply);
+    });
+})();
