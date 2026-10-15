@@ -22,6 +22,7 @@ The link points to this folder on this PC. If OBS runs on a different computer, 
 | **Filters** | Hide `!commands`, bots, chosen users, links, very long messages; censor or hide blocked words |
 | **7TV emotes** | Your channel's 7TV emote set plus 7TV globals, including zero-width emotes |
 | **Highlights** | Highlight mentions of you, keywords, or chosen users; tag first-time chatters; color-code roles |
+| **Avatars** | Each chatter's Kick profile picture next to their name, or their first letter if they have none (off by default) |
 | **Chat alerts** | Subs, resubs, gifted subs, raids, Kicks and channel point rewards appear as highlighted rows |
 | **Mod sync** | Messages deleted on Kick, banned/timed-out users and chat clears disappear from the overlay |
 | **Pinned message** | When a message is pinned in Kick chat, it shows as a banner |

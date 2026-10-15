@@ -4,6 +4,7 @@ KO.featureList = [
   'filters',
   'seventv',
   'highlights',
+  'avatars',
   'chat-alerts',
   'mod-sync',
   'pinned-message',

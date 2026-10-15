@@ -84,6 +84,35 @@ test('chat alerts turn a gift event into an event row', () => {
   assert.equal(api.sent[0].meta.headline, 'gifted 2 subs!');
 });
 
+test('avatars: one lookup per chatter, at most 3 at a time, only https pictures', async () => {
+  const realFetch = globalThis.fetch;
+  const pending = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
+  globalThis.fetch = (url) => {
+    inFlight++;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    const user = decodeURIComponent(url.split('/').pop());
+    return new Promise((resolve) => pending.push(() => {
+      inFlight--;
+      const pics = { Alice: 'https://files.kick.com/a.webp', Bob: null, Evil: 'javascript:alert(1)' };
+      resolve(user in pics ? { ok: true, json: async () => ({ profile_pic: pics[user] }) } : { ok: false });
+    }));
+  };
+  try {
+    const { avatarUrl } = feature('avatars').def;
+    const lookups = ['Alice', 'alice', 'Bob', 'Evil', 'Ghost'].map((u) => avatarUrl('xqc', u));
+    while (pending.length) {
+      pending.shift()();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    assert.deepEqual(await Promise.all(lookups), ['https://files.kick.com/a.webp', 'https://files.kick.com/a.webp', null, null, null]);
+    assert.equal(maxInFlight, 3);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test('mod sync removes deleted messages', () => {
   const f = feature('mod-sync');
   const deleted = [];

@@ -26,6 +26,7 @@ OBS browser-source chat overlay for Kick.com with a dashboard and a drop-in feat
 - Chat events are on `chatrooms.{chatroomId}.v2`; gifted subs and rewards on `chatroom_{chatroomId}`; hosts/raids on `chatrooms.{chatroomId}`; Kicks on `channel_{channelId}`. Kicks/reward payload fields were inferred from Kick's web bundle and not yet seen live; normalize.js reads them defensively.
 - Role badges have no image URLs in payloads. `scripts/update-kick-badges.mjs` extracts Kick's own SVG icons into `public/shared/kick-badges/` (adds `xmlns:xlink`, which the founder badge needs).
 - 7TV: `https://7tv.io/v3/users/kick/{kick user_id}` (404 = no 7TV account).
+- Chat payloads have no profile pictures. The Avatars feature uses `GET https://kick.com/api/v2/channels/{streamer slug}/users/{username}` → `profile_pic` (null = none). Use the username, not the slug: slugs turn `_` into `-` and 404 there.
 
 ## Compatibility
 
