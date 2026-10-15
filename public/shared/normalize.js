@@ -1,7 +1,7 @@
 // Turns raw Kick realtime payloads into the shapes the rest of the app uses.
 //
 // Chat message (sent to overlays):
-//   { id, kind: 'chat', time, user, text, parts, reply, classes, flags, meta }
+//   { id, kind: 'chat', time, user, text, parts, reply, classes, meta }
 // Kick event (passed to features' onKickEvent):
 //   { type: 'sub'|'resub'|'giftsub'|'host'|'kicks'|'reward'|'delete'|'ban'|
 //           'unban'|'clear'|'pin'|'unpin'|'other', user?, ... }
@@ -80,7 +80,6 @@
       parts: KO.tokenize(data?.content),
       reply,
       classes: [],
-      flags: {},
       meta: {},
     };
   }

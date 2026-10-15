@@ -61,6 +61,19 @@ test('filters hide commands and bots, and censor blocked words', () => {
   assert.equal(KO.textOf(kept.parts), 'well **** it');
 });
 
+test('the message pipeline drops what a feature hides and survives a crashing feature', () => {
+  const broken = { f: { id: 'broken', def: { onMessage() { throw new Error('boom'); } } }, api: {} };
+  const entries = [broken, { f: feature('filters'), api: fakeApi(feature('filters')) }];
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    assert.equal(KO.runOnMessage(entries, chat('!points')), null);
+    assert.equal(KO.textOf(KO.runOnMessage(entries, chat('hi')).parts), 'hi');
+  } finally {
+    console.error = quiet;
+  }
+});
+
 test('chat alerts turn a gift event into an event row', () => {
   const f = feature('chat-alerts');
   const api = fakeApi(f);

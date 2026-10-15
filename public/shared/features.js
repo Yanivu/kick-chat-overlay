@@ -64,5 +64,22 @@
     return KO.features;
   }
 
-  Object.assign(KO, { register, loadScript, loadFeatures });
+  /** Runs each active feature's onMessage in order. Returns the message, or null if a feature hid it. */
+  function runOnMessage(entries, msg) {
+    for (const { f, api } of entries) {
+      if (typeof f.def.onMessage !== 'function') continue;
+      let r;
+      try {
+        r = f.def.onMessage.call(f.def, msg, api);
+      } catch (err) {
+        console.error(`[${f.id}] onMessage failed`, err);
+        continue;
+      }
+      if (r === null || r === false) return null;
+      if (r && typeof r === 'object') msg = r;
+    }
+    return msg;
+  }
+
+  Object.assign(KO, { register, loadScript, loadFeatures, runOnMessage });
 })();

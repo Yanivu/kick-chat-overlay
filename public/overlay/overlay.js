@@ -122,7 +122,8 @@
     const params = new URLSearchParams(location.hash.slice(1));
     const bg = params.get('p');
     preview = bg !== null;
-    document.body.classList.forEach((c) => { if (c === 'preview' || c.startsWith('bg-')) document.body.classList.remove(c); });
+    // Copy the class list first: removing while looping over the live list skips entries.
+    document.body.classList.remove(...[...document.body.classList].filter((c) => c === 'preview' || c.startsWith('bg-')));
     if (preview) document.body.classList.add('preview', `bg-${bg || 'checker'}`);
 
     const config = KO.decodeConfig(params.get('c'));
@@ -167,19 +168,14 @@
       parts: Array.isArray(partial.parts) ? partial.parts : KO.tokenize(text),
       reply: partial.reply ?? null,
       classes: Array.isArray(partial.classes) ? partial.classes : [],
-      flags: partial.flags || {},
       meta: partial.meta || {},
     };
   }
 
   /** Every message goes through here: features' onMessage (in order) -> screen. */
   function processMessage(msg) {
-    for (const entry of entries()) {
-      if (typeof entry.f.def.onMessage !== 'function') continue;
-      const r = call(entry, 'onMessage', msg);
-      if (r === null || r === false) return;
-      if (r && typeof r === 'object') msg = r;
-    }
+    msg = KO.runOnMessage(entries(), msg);
+    if (!msg) return;
     msg.parts = KO.finalizeParts(msg.parts || []);
     addMessage(msg);
   }
