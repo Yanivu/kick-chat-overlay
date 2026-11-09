@@ -67,8 +67,6 @@
     };
   }
 
-  const TEST_TYPES = ['chat', 'reply', 'sub', 'resub', 'giftsub', 'host', 'kicks', 'reward'];
-
   /** @returns {{event: string, data: object}} */
   function makeTest(type, channel) {
     switch (type) {
@@ -109,5 +107,5 @@
     }
   }
 
-  Object.assign(KO, { TEST_TYPES, makeTest });
+  Object.assign(KO, { makeTest });
 })();

@@ -37,7 +37,7 @@
       { group: 'Look', key: 'bgColor', type: 'color', label: 'Background', default: '#0b2a00' },
       { group: 'Look', key: 'bgOpacity', type: 'range', label: 'Background opacity', min: 0, max: 100, unit: '%', default: 80 },
       { group: 'Look', key: 'animate', type: 'toggle', label: 'Shimmer effect', default: true },
-      { group: 'Wording', key: 'subText', type: 'text', label: 'New sub', placeholder: 'just subscribed!', help: 'Write these in any language. Leave a box empty for the English text. Words in {braces} become the real numbers.' },
+      { group: 'Wording', key: 'subText', type: 'text', label: 'New sub', placeholder: 'just subscribed!', help: 'Write these in any language. Leave a box empty for the English text. {months}, {count}, {viewers}, {amount}, {giftName} and {title} are replaced with the real values.' },
       { group: 'Wording', key: 'resubText', type: 'text', label: 'Resub', placeholder: 'resubscribed for {months} months!' },
       { group: 'Wording', key: 'giftsubText', type: 'text', label: 'Gifted subs', placeholder: 'gifted {count} subs!' },
       { group: 'Wording', key: 'hostText', type: 'text', label: 'Raid', placeholder: 'is raiding with {viewers} viewers!' },

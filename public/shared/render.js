@@ -109,8 +109,10 @@
     // direction setting; the message text always reads in its own language's
     // direction, so "שלום!" keeps its "!" on the left even in a left-to-right row.
     const textDir = KO.textDir(msg.parts);
+    // Alert rows go by their headline: English by default, or the streamer's own wording.
+    const headDir = msg.kind === 'event' ? KO.textDir([{ type: 'text', text: msg.meta?.headline || '' }]) : null;
     const rowDir = look.textDirection === 'rtl' ? 'rtl'
-      : look.textDirection === 'auto' && msg.kind !== 'event' ? textDir || 'ltr'
+      : look.textDirection === 'auto' ? (msg.kind === 'event' ? headDir : textDir) || 'ltr'
       : 'ltr';
     root.dir = rowDir;
 
@@ -124,7 +126,7 @@
       if (msg.meta?.icon) head.append(el('span', 'event-icon', msg.meta.icon));
       const title = el('span', 'event-title');
       // Keeps "name just subscribed!" in reading order inside a right-to-left row.
-      title.dir = KO.textDir([{ type: 'text', text: msg.meta?.headline || '' }]) || 'auto';
+      title.dir = headDir || 'auto';
       title.append(name, document.createTextNode(` ${msg.meta?.headline || ''}`));
       head.append(title);
       root.append(head);
