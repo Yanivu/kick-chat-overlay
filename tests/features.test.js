@@ -83,6 +83,25 @@ test('chat alerts turn a gift event into an event row', () => {
   assert.equal(api.sent.length, 1);
   assert.equal(api.sent[0].kind, 'event');
   assert.equal(api.sent[0].meta.headline, 'gifted 2 subs!');
+
+  const hebrew = fakeApi(f, { features: { 'chat-alerts': { values: { resubText: 'חידש מנוי ל-{months} חודשים! {nope}' } } } });
+  f.def.onKickEvent({ type: 'resub', user: evt.user, months: 6, text: '' }, hebrew);
+  assert.equal(hebrew.sent[0].meta.headline, 'חידש מנוי ל-6 חודשים! {nope}');
+});
+
+test('filters count emotes by name for the length limit', () => {
+  const f = feature('filters');
+  const api = fakeApi(f, { features: { filters: { values: { maxLength: 100 } } } });
+  assert.ok(f.def.onMessage(chat('[emote:4148074:HYPERCLAP] '.repeat(4)), api), 'four emotes are short on screen');
+  assert.equal(f.def.onMessage(chat('a'.repeat(101)), api), null);
+});
+
+test('highlights never tags the streamer as a first-time chatter', () => {
+  const f = feature('highlights');
+  f.def.onChannel();
+  const api = fakeApi(f, undefined, { channel: () => ({ username: 'cozy_gamer', slug: 'cozy-gamer' }) });
+  assert.ok(!f.def.onMessage(chat('hi chat', 'cozy_gamer'), api).classes.includes('first-msg'));
+  assert.ok(f.def.onMessage(chat('hi', 'newbie'), api).classes.includes('first-msg'));
 });
 
 test('avatars: one lookup per chatter, at most 3 at a time, only https pictures', async () => {

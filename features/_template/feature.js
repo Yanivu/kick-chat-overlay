@@ -53,7 +53,7 @@
     onRender(msg, el, api) {},
 
     // Kick events: sub, resub, giftsub, host, kicks, reward, delete, ban,
-    // unban, clear, pin, unpin, other.
+    // unban, clear, other.
     onKickEvent(evt, api) {},
   });
 })();

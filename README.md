@@ -23,9 +23,8 @@ The link points to this folder on this PC. If OBS runs on a different computer, 
 | **7TV emotes** | Your channel's 7TV emote set plus 7TV globals, including zero-width emotes |
 | **Highlights** | Highlight mentions of you, keywords, or chosen users; tag first-time chatters; color-code roles |
 | **Avatars** | Each chatter's Kick profile picture next to their name, or their first letter if they have none (off by default) |
-| **Chat alerts** | Subs, resubs, gifted subs, raids, Kicks and channel point rewards appear as highlighted rows |
+| **Chat alerts** | Subs, resubs, gifted subs, raids, Kicks and channel point rewards appear as highlighted rows, worded in any language you like |
 | **Mod sync** | Messages deleted on Kick, banned/timed-out users and chat clears disappear from the overlay |
-| **Pinned message** | When a message is pinned in Kick chat, it shows as a banner |
 | **Custom CSS** | Write your own CSS for complete control (off by default) |
 
 The **test buttons** under the preview send fake messages, subs, raids and more. They only appear in the preview, never in OBS.

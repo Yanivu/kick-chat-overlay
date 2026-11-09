@@ -51,6 +51,8 @@ input, select, textarea {
 }
 input[type="text"], input[type="number"], input:not([type]), select, textarea { height: 34px; padding: 0 10px; width: 100%; }
 textarea { height: auto; min-height: 90px; padding: 8px 10px; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+/* Hebrew/Arabic text in a box reads right to left, English left to right. */
+input[type="text"], input:not([type]), textarea { unicode-bidi: plaintext; }
 
 
 /* toggle switch */

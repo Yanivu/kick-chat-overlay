@@ -124,7 +124,6 @@ Every message element has `dir="ltr"` or `dir="rtl"` (Appearance → Text direct
 | `delete` | `messageId` |
 | `ban` / `unban` | `user`, `permanent`, `expiresAt`, `by` |
 | `clear` | |
-| `pin` / `unpin` | `message`, `durationSec`, `by` |
 | `other` | `name`, `data`: any event Kick sends that isn't handled above |
 
 ## Example: sound on new subscriber

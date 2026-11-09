@@ -67,7 +67,7 @@
     };
   }
 
-  const TEST_TYPES = ['chat', 'reply', 'sub', 'resub', 'giftsub', 'host', 'kicks', 'reward', 'pin'];
+  const TEST_TYPES = ['chat', 'reply', 'sub', 'resub', 'giftsub', 'host', 'kicks', 'reward'];
 
   /** @returns {{event: string, data: object}} */
   function makeTest(type, channel) {
@@ -103,8 +103,6 @@
         };
       case 'reward':
         return { event: 'RewardRedeemedEvent', data: { username: pick(NAMES), reward_title: pick(['Hydrate!', 'Do 10 pushups', 'Pick the next game']), user_input: pick(['', 'drink water bro', 'Minecraft']) } };
-      case 'pin':
-        return { event: 'App\\Events\\PinnedMessageCreatedEvent', data: { message: chatData(channel), duration: 1, pinnedBy: { username: channel?.username || 'streamer' } } };
       case 'chat':
       default:
         return { event: 'App\\Events\\ChatMessageEvent', data: chatData(channel) };

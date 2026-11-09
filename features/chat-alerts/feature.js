@@ -10,6 +10,10 @@
     reward: { toggle: 'rewards', icon: '🏆', headline: (e) => `redeemed ${e.title}` },
   };
 
+  // Your own wording (e.g. Hebrew): {months}, {count}, ... become the event's values.
+  const fill = (template, evt) => template.replace(/\{(\w+)\}/g, (m, k) =>
+    (typeof evt[k] === 'number' ? evt[k].toLocaleString('en-US') : typeof evt[k] === 'string' ? evt[k] : m));
+
   function rgba(hex, alpha) {
     let h = String(hex || '#000').replace('#', '');
     if (h.length === 3) h = h.split('').map((c) => c + c).join('');
@@ -33,6 +37,12 @@
       { group: 'Look', key: 'bgColor', type: 'color', label: 'Background', default: '#0b2a00' },
       { group: 'Look', key: 'bgOpacity', type: 'range', label: 'Background opacity', min: 0, max: 100, unit: '%', default: 80 },
       { group: 'Look', key: 'animate', type: 'toggle', label: 'Shimmer effect', default: true },
+      { group: 'Wording', key: 'subText', type: 'text', label: 'New sub', placeholder: 'just subscribed!', help: 'Write these in any language. Leave a box empty for the English text. Words in {braces} become the real numbers.' },
+      { group: 'Wording', key: 'resubText', type: 'text', label: 'Resub', placeholder: 'resubscribed for {months} months!' },
+      { group: 'Wording', key: 'giftsubText', type: 'text', label: 'Gifted subs', placeholder: 'gifted {count} subs!' },
+      { group: 'Wording', key: 'hostText', type: 'text', label: 'Raid', placeholder: 'is raiding with {viewers} viewers!' },
+      { group: 'Wording', key: 'kicksText', type: 'text', label: 'Kicks', placeholder: 'sent {amount} Kicks!' },
+      { group: 'Wording', key: 'rewardText', type: 'text', label: 'Reward', placeholder: 'redeemed {title}' },
     ],
 
     onSettings(s, api) {
@@ -51,12 +61,13 @@
       const s = api.settings();
       if (!s[type.toggle]) return;
       if (evt.type === 'kicks' && evt.amount < s.minKicks) return;
+      const custom = s[`${evt.type}Text`].trim();
       api.sendMessage({
         kind: 'event',
         event: evt.type,
         user: evt.user,
         text: evt.text || '',
-        meta: { icon: type.icon, headline: type.headline(evt) },
+        meta: { icon: type.icon, headline: custom ? fill(custom, evt) : type.headline(evt) },
       });
     },
   });

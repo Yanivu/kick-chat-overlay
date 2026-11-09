@@ -4,7 +4,7 @@
 //   { id, kind: 'chat', time, user, text, parts, reply, classes, meta }
 // Kick event (passed to features' onKickEvent):
 //   { type: 'sub'|'resub'|'giftsub'|'host'|'kicks'|'reward'|'delete'|'ban'|
-//           'unban'|'clear'|'pin'|'unpin'|'other', user?, ... }
+//           'unban'|'clear'|'other', user?, ... }
 //
 // Kick does not document these payloads, so every field is read defensively.
 
@@ -155,16 +155,6 @@
           text: str(data.user_input ?? data.input),
           color: COLOR_RE.test(data.reward_background_color || '') ? data.reward_background_color : null,
         });
-
-      case 'App\\Events\\PinnedMessageCreatedEvent':
-        return ev('pin', {
-          message: data.message ? normalizeChat(data.message, channel) : null,
-          durationSec: (Number(data.duration) || 20) * 60,
-          by: data.pinnedBy?.username ?? null,
-        });
-
-      case 'App\\Events\\PinnedMessageDeletedEvent':
-        return ev('unpin', {});
 
       default:
         return ev('other', { name: eventName, data });

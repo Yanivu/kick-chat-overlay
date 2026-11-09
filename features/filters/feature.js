@@ -39,7 +39,7 @@
         const prefixes = [...(s.commandPrefixes || '').replace(/\s/g, '')];
         if (s.hideCommands && prefixes.length && prefixes.includes(msg.text.trimStart()[0])) return null;
         if (s.hideLinks && KO.hasLink(msg.text)) return null;
-        if (s.maxLength > 0 && msg.text.length > s.maxLength) return null;
+        if (s.maxLength > 0 && KO.textOf(msg.parts).length > s.maxLength) return null;
       }
 
       const re = blockedRegex(s.blockedWords || []);

@@ -59,7 +59,7 @@
 
       if (s.firstMessage && user && !seen.has(user)) {
         seen.add(user);
-        if (!channel || user !== channel.slug.toLowerCase()) {
+        if (!channel || ![channel.username, channel.slug].some((n) => n?.toLowerCase() === user)) {
           msg.classes.push('first-msg');
           msg.meta.firstLabel = s.firstLabel;
         }

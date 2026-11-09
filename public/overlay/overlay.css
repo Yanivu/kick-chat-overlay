@@ -146,6 +146,6 @@ body.preview.bg-game { background: radial-gradient(circle at 30% 20%, #5b7fbf, t
 @keyframes in-pop { from { opacity: 0; transform: scale(0.85); } }
 @keyframes out-fade { to { opacity: 0; transform: translateY(-6px); } }
 
-/* Layer where features can draw extra things (e.g. the pinned message banner). */
+/* Layer where features can draw extra things (api.stage). */
 #stage { position: absolute; inset: 0; pointer-events: none; }
 .feature-stage { position: absolute; inset: 0; }
