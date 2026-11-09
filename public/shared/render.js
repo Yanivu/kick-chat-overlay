@@ -61,9 +61,13 @@
         continue;
       }
       lastEmote = null;
-      if (part.type === 'mention') frag.append(el('span', 'mention', part.text));
-      else if (part.type === 'link') frag.append(el('span', 'link', part.text));
-      else frag.append(document.createTextNode(part.text ?? ''));
+      // dir="auto" keeps "@name" and links in one piece inside right-to-left text
+      // (otherwise the "@" jumps to the other end: "name@").
+      if (part.type === 'mention' || part.type === 'link') {
+        const span = el('span', part.type, part.text);
+        span.dir = 'auto';
+        frag.append(span);
+      } else frag.append(document.createTextNode(part.text ?? ''));
     }
     return frag;
   }
@@ -101,6 +105,15 @@
     root.dataset.id = msg.id;
     root.dataset.user = msg.user?.slug || '';
 
+    // Row direction (where badges and the name sit) comes from the Text
+    // direction setting; the message text always reads in its own language's
+    // direction, so "שלום!" keeps its "!" on the left even in a left-to-right row.
+    const textDir = KO.textDir(msg.parts);
+    const rowDir = look.textDirection === 'rtl' ? 'rtl'
+      : look.textDirection === 'auto' && msg.kind !== 'event' ? textDir || 'ltr'
+      : 'ltr';
+    root.dir = rowDir;
+
     const userColor = look.useUserColors !== false && COLOR_RE.test(msg.user?.color || '') ? msg.user.color : look.usernameColor || '#53fc18';
     root.style.setProperty('--user-color', userColor);
 
@@ -110,18 +123,25 @@
       const head = el('div', 'event-head');
       if (msg.meta?.icon) head.append(el('span', 'event-icon', msg.meta.icon));
       const title = el('span', 'event-title');
+      // Keeps "name just subscribed!" in reading order inside a right-to-left row.
+      title.dir = KO.textDir([{ type: 'text', text: msg.meta?.headline || '' }]) || 'auto';
       title.append(name, document.createTextNode(` ${msg.meta?.headline || ''}`));
       head.append(title);
       root.append(head);
       if (msg.parts?.length && msg.text?.trim()) {
         const body = el('div', 'msg-text');
+        if (textDir) body.dir = textDir;
         body.append(renderParts(msg.parts));
         root.append(body);
       }
     } else {
       if (msg.reply && look.showReplies !== false) {
         const reply = el('div', 'msg-reply');
-        reply.append(el('span', 'reply-arrow', '↪ '), el('span', 'reply-user', `@${msg.reply.user}`), document.createTextNode(`: ${msg.reply.text}`));
+        const replyText = el('span', 'reply-text', String(msg.reply.text ?? ''));
+        replyText.dir = KO.textDir([{ type: 'text', text: replyText.textContent }]) || 'auto';
+        const replyUser = el('span', 'reply-user', `@${msg.reply.user}`);
+        replyUser.dir = 'auto';
+        reply.append(el('span', 'reply-arrow', rowDir === 'rtl' ? '↩ ' : '↪ '), replyUser, document.createTextNode(': '), replyText);
         root.append(reply);
       }
       const meta = el('span', 'msg-meta');
@@ -130,6 +150,7 @@
       meta.append(name);
       if (look.showColon !== false) meta.append(el('span', 'colon', ':'));
       const body = el('span', 'msg-text');
+      if (textDir) body.dir = textDir;
       body.append(renderParts(msg.parts));
       root.append(meta, document.createTextNode(' '), body);
     }

@@ -9,6 +9,11 @@ KO.register('appearance', {
     // Layout
     { group: 'Layout', key: 'direction', type: 'select', label: 'Newest messages', default: 'newest-bottom', options: [{ value: 'newest-bottom', label: 'At the bottom' }, { value: 'newest-top', label: 'At the top' }] },
     { group: 'Layout', key: 'align', type: 'select', label: 'Align', default: 'left', options: [{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }] },
+    { group: 'Layout', key: 'textDirection', type: 'select', label: 'Text direction', default: 'ltr', options: [
+      { value: 'ltr', label: 'Left to right' },
+      { value: 'rtl', label: 'Right to left (Hebrew, Arabic…)' },
+      { value: 'auto', label: "Match each message's language" },
+    ], help: 'Right to left puts badges and names on the right. "Match each message" flips only the messages written in Hebrew or Arabic. Hebrew text always reads correctly, whichever you pick.' },
     { group: 'Layout', key: 'layout', type: 'select', label: 'Name position', default: 'inline', options: [{ value: 'inline', label: 'Same line as message' }, { value: 'stacked', label: 'Above the message' }] },
     { group: 'Layout', key: 'maxMessages', type: 'range', label: 'Max messages on screen', min: 1, max: 100, default: 20 },
     { group: 'Layout', key: 'lifetime', type: 'range', label: 'Hide messages after', min: 0, max: 300, step: 5, unit: 's', zeroLabel: 'Never', default: 0, help: 'Never = messages stay until newer ones push them out.' },

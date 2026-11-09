@@ -109,6 +109,8 @@ Only use `textContent` (never `innerHTML`) for anything that came from chat.
 
 To restyle messages, push a class in `onMessage` (`msg.classes.push('vip-glow')`) and style it in `overlay.css`.
 
+Every message element has `dir="ltr"` or `dir="rtl"` (Appearance → Text direction can flip rows for Hebrew or Arabic). For spacing next to the name or badges, use `margin-inline-start` / `margin-inline-end` instead of left/right so it follows the row, and target `.msg[dir="rtl"]` for anything else that should mirror. `KO.textDir(parts)` tells you which way a message's text reads (`'rtl'`, `'ltr'`, or `null` for emotes only).
+
 ### Kick events (`onKickEvent`)
 
 | `evt.type` | fields |

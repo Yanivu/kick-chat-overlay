@@ -32,6 +32,10 @@ OBS browser-source chat overlay for Kick.com with a dashboard and a drop-in feat
 
 Overlay CSS/JS must run in OBS's browser source. OBS 30 ships Chromium 103, so avoid newer CSS such as `color-mix()` and `:has()`.
 
+## Right-to-left
+
+Appearance → Text direction (`textDirection`: `ltr` | `rtl` | `auto`). `renderMessage` sets `dir` on every `.msg` row (in `auto`, from `KO.textDir(parts)`, which counts Hebrew/Arabic letters vs others and skips mentions/links; event rows stay `ltr` in `auto`). The message text, reply text and event title also get their own `dir` so punctuation lands correctly even in an LTR row; mentions, links and reply names get `dir="auto"` or the `@` flips to the end. `.chat` itself stays LTR so Align left/right keeps meaning physical left/right (bubble placement). Rows align to their reading side (`.msg[dir=rtl]` → right), and stripes/role edges sit on the side the text starts from. Use `margin-inline-*` for spacing around names/badges/avatars.
+
 ## Status
 
 - History: v1 had a local Node server (live dashboard edits, Hide/Spotlight from the dashboard). The user chose to drop it so nothing has to run in the background; Spotlight and the dashboard's live chat feed went with it.

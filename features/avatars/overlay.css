@@ -7,7 +7,7 @@
   font-size: calc(var(--avatar-size, 1.4) * 0.55em);
   width: calc(1em / 0.55);
   height: calc(1em / 0.55);
-  margin-right: 0.5em;
+  margin-inline-end: 0.5em;
   vertical-align: middle;
   overflow: hidden;
   background: var(--user-color);

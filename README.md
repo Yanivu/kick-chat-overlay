@@ -18,7 +18,7 @@ The link points to this folder on this PC. If OBS runs on a different computer, 
 
 | Feature | What it does |
 |---|---|
-| **Appearance** | Font (any Google Font), size, colors, box/bubble/stripe styles, animations, newest-on-top or bottom, fade-out timer, badges, emote size |
+| **Appearance** | Font (any Google Font), size, colors, box/bubble/stripe styles, animations, newest-on-top or bottom, fade-out timer, badges, emote size, right-to-left chat for Hebrew/Arabic (whole overlay or per message) |
 | **Filters** | Hide `!commands`, bots, chosen users, links, very long messages; censor or hide blocked words |
 | **7TV emotes** | Your channel's 7TV emote set plus 7TV globals, including zero-width emotes |
 | **Highlights** | Highlight mentions of you, keywords, or chosen users; tag first-time chatters; color-code roles |

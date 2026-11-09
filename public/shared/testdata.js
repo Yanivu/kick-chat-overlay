@@ -34,6 +34,11 @@
     'is it just me or is this the best stream on kick rn',
     'gg wp [emote:3753119:asmonSmash]',
     'lmaooo the timing on that was perfect, I literally cannot stop laughing at how that played out',
+    // Right-to-left lines, to preview Appearance → Text direction.
+    'שלום לכולם! מה קורה?',
+    'איזה משחק מטורף [emote:4148074:HYPERCLAP]',
+    '@{streamer} אתה תותח, תמשיך ככה! ראיתי את הסטרים של אתמול והיה פשוט מושלם',
+    'مرحبا بالجميع 👋',
   ];
 
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];

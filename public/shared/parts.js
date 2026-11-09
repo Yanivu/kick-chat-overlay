@@ -87,5 +87,25 @@
     return LINK_RE.test(String(text ?? ''));
   }
 
-  Object.assign(KO, { kickEmoteUrl, tokenize, stripEmoteCodes, mapText, textOf, finalizeParts, hasLink });
+  const LETTER_RE = /\p{L}/gu;
+  const RTL_LETTER_RE = /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Adlam}]/gu;
+
+  /**
+   * Which way a message reads: 'rtl' when most of its letters are Hebrew,
+   * Arabic, ..., 'ltr' otherwise, null when it has no letters (emotes only).
+   * Mentions and links are skipped, so "@someone שלום" still counts as Hebrew.
+   */
+  function textDir(parts = []) {
+    let letters = 0;
+    let rtl = 0;
+    for (const p of parts) {
+      if (p.type !== 'text' || !p.text) continue;
+      letters += p.text.match(LETTER_RE)?.length || 0;
+      rtl += p.text.match(RTL_LETTER_RE)?.length || 0;
+    }
+    if (!letters) return null;
+    return rtl * 2 > letters ? 'rtl' : 'ltr';
+  }
+
+  Object.assign(KO, { kickEmoteUrl, tokenize, stripEmoteCodes, mapText, textOf, finalizeParts, hasLink, textDir });
 })();

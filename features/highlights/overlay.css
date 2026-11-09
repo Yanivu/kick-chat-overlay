@@ -26,9 +26,11 @@
   font-weight: 800;
   text-shadow: none;
 }
-.align-right .first-tag { margin-left: auto; }
+.align-right .first-tag,
+.msg[dir="rtl"] .first-tag { margin-left: auto; }
 
 .msg.role-edge { border-left: 4px solid var(--role-color); }
+.msg.role-edge[dir="rtl"],
 .align-right .msg.role-edge { border-left: 0; border-right: 4px solid var(--role-color); }
 .msg.role-broadcaster { --role-color: var(--role-broadcaster); }
 .msg.role-moderator { --role-color: var(--role-moderator); }

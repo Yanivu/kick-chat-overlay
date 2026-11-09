@@ -4,7 +4,7 @@ import '../public/shared/parts.js';
 import '../public/shared/normalize.js';
 import '../public/shared/settings.js';
 
-const { tokenize, finalizeParts, mapText, textOf, hasLink, normalize, coerceValue, featureState, encodeConfig, decodeConfig } = globalThis.KO;
+const { tokenize, finalizeParts, mapText, textOf, hasLink, textDir, normalize, coerceValue, featureState, encodeConfig, decodeConfig } = globalThis.KO;
 
 const sender = (extra = {}) => ({
   id: 7,
@@ -35,6 +35,18 @@ test('finalizeParts finds links and mentions and merges text', () => {
   assert.equal(parts[3].text, 'https://kick.com/x');
   assert.ok(hasLink('go to www.example.com now'));
   assert.ok(!hasLink('no links here'));
+});
+
+test('textDir picks the direction most of the letters read in', () => {
+  const dir = (text) => textDir(finalizeParts(tokenize(text)));
+  assert.equal(dir('hello chat'), 'ltr');
+  assert.equal(dir('שלום לכולם!'), 'rtl');
+  assert.equal(dir('مرحبا بالجميع'), 'rtl');
+  assert.equal(dir('lol זה היה מטורף'), 'rtl'); // English slang first, but mostly Hebrew
+  assert.equal(dir('omg that was so good שלום'), 'ltr');
+  assert.equal(dir('@SomeLongEnglishName שלום'), 'rtl'); // mentions don't count
+  assert.equal(dir('[emote:37226:KEKW] [emote:37226:KEKW]'), null);
+  assert.equal(dir('123 !!! 👋'), null);
 });
 
 test('normalize: chat message with badges and reply', () => {

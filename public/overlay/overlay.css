@@ -56,8 +56,15 @@ body.preview.bg-game { background: radial-gradient(circle at 30% 20%, #5b7fbf, t
   box-sizing: border-box;
 }
 .chat.dir-newest-top { justify-content: flex-start; }
-.chat.align-right { text-align: right; }
 .chat.align-right .msg { align-self: flex-end; }
+
+/* Each row gets dir="ltr" or dir="rtl" (Appearance → Text direction). Rows
+   hug their reading side, so right-to-left text sits on the right of its box.
+   Physical values (not "start") so the parts inside a row line up with the
+   row rather than with their own language. */
+.msg { text-align: left; }
+.msg[dir="rtl"],
+.align-right .msg { text-align: right; }
 
 .msg {
   position: relative;
@@ -71,7 +78,9 @@ body.preview.bg-game { background: radial-gradient(circle at 30% 20%, #5b7fbf, t
 }
 .style-bubble .msg { width: fit-content; }
 .style-none .msg { background: transparent; padding-left: 0; padding-right: 0; }
+/* The stripe goes on the side the text starts from. */
 .style-stripe .msg { border-left: 4px solid var(--user-color); border-radius: 0 var(--radius) var(--radius) 0; }
+.style-stripe .msg[dir="rtl"],
 .align-right.style-stripe .msg { border-left: 0; border-right: 4px solid var(--user-color); border-radius: var(--radius) 0 0 var(--radius); }
 
 .shadow-soft .msg { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); }
@@ -84,10 +93,11 @@ body.preview.bg-game { background: radial-gradient(circle at 30% 20%, #5b7fbf, t
 .layout-stacked .colon { display: none; }
 .layout-stacked .msg > .msg-text { display: block; }
 
-.name { color: var(--user-color); font-weight: var(--name-weight); }
-.colon { margin-left: 1px; }
+/* isolate: a name never swaps places with the text next to it. */
+.name { color: var(--user-color); font-weight: var(--name-weight); unicode-bidi: isolate; }
+.colon { margin-inline-start: 1px; }
 
-.badges { display: inline-flex; gap: 0.2em; margin-right: 0.3em; vertical-align: -0.18em; }
+.badges { display: inline-flex; gap: 0.2em; margin-inline-end: 0.3em; vertical-align: -0.18em; }
 .badge { display: inline-flex; width: 1.1em; height: 1.1em; }
 .badge img { width: 100%; height: 100%; object-fit: contain; }
 
@@ -116,7 +126,7 @@ body.preview.bg-game { background: radial-gradient(circle at 30% 20%, #5b7fbf, t
 
 /* Events (subs, raids...) look like chat rows unless a feature restyles them. */
 .kind-event .event-head { font-weight: var(--name-weight); }
-.kind-event .event-icon { margin-right: 0.35em; }
+.kind-event .event-icon { margin-inline-end: 0.35em; }
 .kind-event .msg-text { display: block; margin-top: 3px; font-weight: var(--font-weight); }
 
 /* ---------- Animations ---------- */

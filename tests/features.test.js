@@ -43,12 +43,13 @@ test('settings survive the link round trip, and defaults stay out of it', () => 
 });
 
 test('a tampered or broken link falls back to safe values', () => {
-  const evil = Buffer.from(JSON.stringify({ c: '../x', f: { appearance: { v: { fontSize: 9999, textColor: 'red;}' } } } })).toString('base64url');
+  const evil = Buffer.from(JSON.stringify({ c: '../x', f: { appearance: { v: { fontSize: 9999, textColor: 'red;}', textDirection: 'sideways' } } } })).toString('base64url');
   const config = KO.decodeConfig(evil);
   assert.equal(config.channel, '');
   const { values } = KO.featureState(feature('appearance'), config);
   assert.equal(values.fontSize, 64);
   assert.equal(values.textColor, '#ffffff');
+  assert.equal(values.textDirection, 'ltr');
   assert.deepEqual(KO.decodeConfig('%%%not base64'), { channel: '', features: {} });
 });
 
