@@ -1,6 +1,8 @@
 // The OBS overlay. Connects to Kick by itself, runs the enabled features, and
 // draws chat. All settings come from the link: overlay/index.html#c=...
-// (plus &p=<background> when the dashboard shows it as a preview).
+// (plus &p=<background> when the dashboard shows it as a preview, and
+// &only=<feature id> for a feature that has its own Browser source, such as
+// reward sounds: then only that feature runs and chat is hidden).
 (() => {
   const KO = globalThis.KO;
   const chatEl = document.getElementById('chat');
@@ -52,6 +54,8 @@
       deleteMessage: (id) => removeMessage(String(id)),
       deleteUserMessages: removeUser,
       clearOverlay: () => { for (const id of [...live.keys()]) removeMessage(id); },
+      // Tells the dashboard how something went (e.g. a test sound). Does nothing in OBS.
+      report: (data) => { if (preview) parent.postMessage({ type: 'ko-report', feature: f.id, data }, '*'); },
       log: (...a) => console.log(`[${f.id}]`, ...a),
     };
   }
@@ -123,15 +127,17 @@
     const bg = params.get('p');
     preview = bg !== null;
     // Copy the class list first: removing while looping over the live list skips entries.
-    document.body.classList.remove(...[...document.body.classList].filter((c) => c === 'preview' || c.startsWith('bg-')));
+    document.body.classList.remove(...[...document.body.classList].filter((c) => c === 'preview' || c === 'solo' || c.startsWith('bg-')));
     if (preview) document.body.classList.add('preview', `bg-${bg || 'checker'}`);
+    const only = params.get('only') || null;
+    if (only) document.body.classList.add('solo');
 
     const config = KO.decodeConfig(params.get('c'));
     for (const f of KO.features) {
       if (f.error) continue;
       const { enabled, values } = KO.featureState(f, config);
-      if (f.id === 'appearance') applyLook(values);
-      if (!enabled) {
+      if (f.id === 'appearance' && !only) applyLook(values);
+      if (!enabled || !KO.runsHere(f, only)) {
         if (active.has(f.id)) stop(f.id);
         continue;
       }
@@ -180,10 +186,12 @@
     addMessage(msg);
   }
 
-  function handleRaw({ event, data }) {
+  /** test = true for the dashboard's test buttons (features see evt.test). */
+  function handleRaw({ event, data }, test = false) {
     const r = KO.normalize(event, data, kick.channel);
     if (r.type === 'chat') return processMessage(r.msg);
     const evt = r.evt;
+    if (test) evt.test = true;
     // Big gift-sub bombs arrive in several chunks that share a correlation id.
     const chunk = evt.chunk;
     if (chunk?.correlation_id) {
@@ -279,7 +287,10 @@
   // The dashboard preview sends test events and "clear" (OBS never gets these).
   addEventListener('message', (e) => {
     if (parent === window || e.source !== parent) return;
-    if (e.data?.type === 'ko-test') handleRaw(KO.makeTest(e.data.kind, kick.channel));
+    if (e.data?.type === 'ko-test') {
+      const title = typeof e.data.title === 'string' ? e.data.title.slice(0, 100) : '';
+      handleRaw(KO.makeTest(e.data.kind, kick.channel, { title }), true);
+    }
     if (e.data?.type === 'ko-clear') for (const id of [...live.keys()]) removeMessage(id);
   });
 

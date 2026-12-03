@@ -31,6 +31,7 @@ Kick events ─► onKickEvent of every enabled feature
     order: 80,                         // sidebar position and hook order (lower = earlier)
     enabledByDefault: true,
     css: false,                        // true = load overlay.css from this folder
+    ownSource: false,                  // true = runs in its own OBS Browser source, not the chat overlay (see below)
     settings: [ /* see "Settings" */ ],
 
     start(api) {},                     // turned on (or overlay loaded)
@@ -82,6 +83,7 @@ Settings are saved in the OBS link, and only values that differ from the default
 | `api.render(msg)` | builds a message element styled like chat |
 | `api.setVar(name, value)` | sets a CSS variable on the page, e.g. `api.setVar('--my-color', s.color)` |
 | `api.preview` | `true` inside the dashboard preview |
+| `api.report(data)` | send `data` to the dashboard (it arrives as a `ko-report` message); does nothing in OBS |
 | `api.log(...)` | print to the browser console |
 
 Helpers from the shared scripts are on `KO`, e.g. `KO.mapText(parts, fn)` runs `fn(text)` over every text part of a message (return a string, an array of parts, or `null` for no change).
@@ -126,6 +128,12 @@ Every message element has `dir="ltr"` or `dir="rtl"` (Appearance → Text direct
 | `clear` | |
 | `other` | `name`, `data`: any event Kick sends that isn't handled above |
 
+Events from the dashboard's test buttons also have `test: true`.
+
+## Features with their own Browser source
+
+Set `ownSource: true` for a feature that shouldn't live inside the chat overlay, like **Reward sounds** (`features/reward-sounds`). It then never runs in the chat overlay. Instead it runs on its own link, the overlay page plus `&only=<feature id>`: only that feature starts, and chat is hidden. The chat link leaves out its settings, so editing them doesn't make the chat link out of date. Reward sounds has its own tab in the dashboard, with a Copy link button for this link (see `public/dashboard/sounds.js`).
+
 ## Example: sound on new subscriber
 
 `features/sub-sound/feature.js` (put `ding.mp3` in `features/sub-sound/assets/`, and add `'sub-sound'` to `features/index.js`)
@@ -146,7 +154,7 @@ Every message element has `dir="ltr"` or `dir="rtl"` (Appearance → Text direct
 })();
 ```
 
-In OBS, tick **Control audio via OBS** on the Browser source to mix the sound.
+In OBS, tick **Control audio via OBS** on the Browser source to mix the sound. This example plays from the chat overlay; the built-in **Reward sounds** feature shows the fuller version: its own Browser source, a queue, file paths and links, and a test button for each sound.
 
 ## More ideas
 

@@ -6,6 +6,7 @@ import '../public/shared/normalize.js';
 import '../public/shared/settings.js';
 import '../public/shared/features.js';
 import '../public/shared/fonts.js';
+import '../public/shared/testdata.js';
 import '../features/index.js';
 
 const KO = globalThis.KO;
@@ -153,6 +154,158 @@ test('avatars: when too many wait, the oldest is dropped and retried next time',
     globalThis.fetch = realFetch;
   }
 });
+
+test('features with their own Browser source only run on their own link', () => {
+  const sounds = feature('reward-sounds');
+  assert.equal(sounds.ownSource, true);
+  assert.equal(KO.runsHere(sounds, null), false, 'not in the chat overlay');
+  assert.equal(KO.runsHere(feature('appearance'), null), true);
+  assert.equal(KO.runsHere(sounds, 'reward-sounds'), true);
+  assert.equal(KO.runsHere(feature('chat-alerts'), 'reward-sounds'), false, 'nothing else on the sound link');
+});
+
+test('a test reward from the dashboard can carry its own title', () => {
+  const evt = KO.normalize(...Object.values(KO.makeTest('reward', null, { title: 'Scare me' }))).evt;
+  assert.equal(evt.type, 'reward');
+  assert.equal(evt.title, 'Scare me');
+  assert.ok(KO.makeTest('reward', null).data.reward_title, 'random sample title without one');
+});
+
+// ---------- Reward sounds ----------
+
+const rewardSounds = () => feature('reward-sounds');
+const reward = (title, test = false) => ({ ...KO.normalize('RewardRedeemedEvent', { username: 'viewer', reward_title: title }).evt, ...(test ? { test } : {}) });
+
+/** Stand-in for the browser's Audio element. */
+class FakeAudio {
+  static made = [];
+  constructor(url) {
+    Object.assign(this, { url, volume: 1, paused: true, listeners: {} });
+    FakeAudio.made.push(this);
+  }
+  addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
+  fire(type) { for (const fn of this.listeners[type] || []) fn(); }
+  play() { this.paused = false; return Promise.resolve(); }
+  pause() { this.paused = true; }
+}
+
+/** Runs fn with the fake Audio, an api for the given settings, and the reports it got. */
+async function withSounds(values, fn, extra = {}) {
+  const f = rewardSounds();
+  const realAudio = globalThis.Audio;
+  globalThis.Audio = FakeAudio;
+  FakeAudio.made = [];
+  const reports = [];
+  const api = { ...fakeApi(f, { features: { 'reward-sounds': { values } } }), preview: false, report: (d) => reports.push(d), log: () => {}, ...extra };
+  try {
+    f.def.onSettings(api.settings(), api);
+    await fn(api, reports);
+  } finally {
+    f.def.stop(api); // also clears the stall timers
+    globalThis.Audio = realAudio;
+  }
+}
+
+test('reward sounds: file names, full paths and links become playable URLs', () => {
+  const { soundUrl } = rewardSounds().def;
+  assert.equal(soundUrl('ding.wav'), '../../features/reward-sounds/sounds/ding.wav');
+  assert.equal(soundUrl('my sounds/boom #1.mp3'), '../../features/reward-sounds/sounds/my%20sounds/boom%20%231.mp3');
+  assert.equal(soundUrl('"C:\\Sounds\\קול 1.mp3"'), `file:///C:/Sounds/${encodeURIComponent('קול 1.mp3')}`);
+  assert.equal(soundUrl('/Users/me/boom.mp3'), 'file:///Users/me/boom.mp3');
+  assert.equal(soundUrl('https://example.com/a.mp3?x=1'), 'https://example.com/a.mp3?x=1');
+  for (const bad of ['', '   ', 'javascript:alert(1)', 'data:audio/wav;base64,AAAA', '../secret.mp3', 'a/../../b.mp3', 'C:\\']) {
+    assert.equal(soundUrl(bad), null, bad);
+  }
+});
+
+test('reward sounds: titles match ignoring case and spaces, * catches the rest', () => {
+  const { parseSounds, titleKey } = rewardSounds().def;
+  const warnings = [];
+  const { byTitle, fallback } = parseSounds(['Hydrate!\tding.wav', '  SCARE   me \tboom.mp3', 'no tab here', 'Bad\tjavascript:x', '*\thttps://example.com/any.mp3'], (m) => warnings.push(m));
+  assert.deepEqual([...byTitle.keys()], ['hydrate!', 'scare me']);
+  assert.equal(byTitle.get(titleKey('Scare Me')).url, '../../features/reward-sounds/sounds/boom.mp3');
+  assert.equal(fallback.url, 'https://example.com/any.mp3');
+  assert.equal(warnings.length, 2);
+});
+
+test('reward sounds: one at a time, in order, at the set volume', () => withSounds(
+  { sounds: ['Hydrate!\tding.wav', '*\tany.mp3'], volume: 50 },
+  async (api, reports) => {
+    const f = rewardSounds();
+    f.def.onKickEvent(reward('hydrate!'), api);
+    f.def.onKickEvent(reward('Something else'), api);
+    f.def.onKickEvent({ type: 'sub', user: {}, months: 1 }, api);
+    assert.equal(FakeAudio.made.length, 1, 'the second sound waits');
+    const [first] = FakeAudio.made;
+    assert.equal(first.url, '../../features/reward-sounds/sounds/ding.wav');
+    assert.equal(first.volume, 0.5);
+    first.fire('playing');
+    first.fire('ended');
+    assert.equal(FakeAudio.made.length, 2);
+    FakeAudio.made[1].fire('error');
+    assert.deepEqual(reports.map((r) => [r.title, r.state]), [
+      ['Something else', 'queued'],
+      ['hydrate!', 'playing'],
+      ['hydrate!', 'done'],
+      ['Something else', 'error'],
+    ]);
+    assert.match(reports[3].message, /Couldn't load the sound/);
+  },
+));
+
+test('reward sounds: overlap when not waiting, and stop silences everything', () => withSounds(
+  { sounds: ['A\ta.mp3', 'B\tb.mp3'], queue: false },
+  async (api) => {
+    const f = rewardSounds();
+    f.def.onKickEvent(reward('A'), api);
+    f.def.onKickEvent(reward('B'), api);
+    assert.equal(FakeAudio.made.length, 2);
+    assert.ok(FakeAudio.made.every((a) => !a.paused));
+    f.def.stop(api);
+    assert.ok(FakeAudio.made.every((a) => a.paused));
+  },
+));
+
+test('reward sounds: stop drops waiting sounds', () => withSounds(
+  { sounds: ['A\ta.mp3'] },
+  async (api) => {
+    const f = rewardSounds();
+    for (let i = 0; i < 3; i++) f.def.onKickEvent(reward('A'), api);
+    f.def.stop(api);
+    FakeAudio.made[0].fire('ended');
+    assert.equal(FakeAudio.made.length, 1, 'nothing plays after stop');
+  },
+));
+
+test('reward sounds: a blocked or missing sound reports why', () => withSounds(
+  { sounds: ['A\ta.mp3'] },
+  async (api, reports) => {
+    const realPlay = FakeAudio.prototype.play;
+    FakeAudio.prototype.play = () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' }));
+    try {
+      rewardSounds().def.onKickEvent(reward('A'), api);
+      await new Promise((r) => setTimeout(r, 0));
+    } finally {
+      FakeAudio.prototype.play = realPlay;
+    }
+    assert.equal(reports[0].state, 'error');
+    assert.match(reports[0].message, /blocked/);
+  },
+));
+
+test('reward sounds: the dashboard plays only its own tests', () => withSounds(
+  { sounds: ['A\ta.mp3'] },
+  async (api, reports) => {
+    const f = rewardSounds();
+    f.def.onKickEvent(reward('A'), api);
+    assert.equal(FakeAudio.made.length, 0, 'a real redemption plays in OBS, not here');
+    f.def.onKickEvent(reward('A', true), api);
+    assert.equal(FakeAudio.made.length, 1);
+    f.def.onKickEvent(reward('Unknown', true), api);
+    assert.deepEqual(reports.at(-1), { title: 'Unknown', state: 'nomatch' });
+  },
+  { preview: true },
+));
 
 test('mod sync removes deleted messages', () => {
   const f = feature('mod-sync');
