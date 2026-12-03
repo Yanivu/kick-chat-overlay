@@ -8,7 +8,12 @@
   // Sent as the reward name when testing the "any other reward" sound.
   const FALLBACK_TEST_TITLE = 'Any other reward (test)';
   const BAD_SOUND = 'Use a file name like ding.wav, a full path like C:\\Sounds\\boom.mp3, or an https:// link.';
+  const BAD_SOUND_WEB = 'Upload the file with ⬆, pick a sound you uploaded before, or paste an https:// link.';
+  // A page on the internet isn't allowed to play files from your PC.
+  const PC_PATH_WEB = "Files on your PC can't play from the website. Upload this one with ⬆ instead.";
+  const PC_PATH = /^(?:[a-z]:[\\/]|\/|file:)/i;
   const NO_ANSWER_MS = 15000;
+  let uid = 0;
 
   // Tabs and line breaks would break the saved format.
   const clean = (s) => String(s ?? '').replace(/[\t\r\n]+/g, ' ').trim();
@@ -36,27 +41,49 @@
   /**
    * @param {object} feature  the registered reward-sounds feature
    * @param {object} values   its current settings values
-   * @param {{ onChange(key, value), onTest(title) }} handlers
-   * @returns {{ el: HTMLElement, showResult(report) }}
+   * @param {object} handlers
+   *   onChange(key, value)  a setting changed
+   *   onTest(title)         ▶ was clicked
+   *   onUpload(file, ui)    optional (the website only): ⬆ picked a file. Call
+   *                         ui.status(kind, text) to show progress and ui.done(name)
+   *                         once the file is uploaded, which puts its name in the row.
+   * @returns {{ el: HTMLElement, showResult(report), setSoundNames(names) }}
    */
-  function buildSoundsEditor(feature, values, { onChange, onTest }) {
+  function buildSoundsEditor(feature, values, { onChange, onTest, onUpload = null }) {
     const soundUrl = feature.def.soundUrl || (() => 'ok');
+    const web = !!onUpload;
     const rows = []; // { el, title (input), sound (input), result, fallback }
     const waiting = new Map(); // test title -> { row, title, timer }
 
     const root = KO.el('div', 'sounds-editor');
+    root.classList.toggle('with-upload', web);
     const group = KO.el('fieldset', 'group');
     group.append(KO.el('legend', null, 'Sounds'));
     const help = KO.el('p', 'sounds-help');
-    help.append(
-      "Type each reward's name exactly as it is on Kick, and the sound to play: a file name from the ",
-      KO.el('code', null, 'features/reward-sounds/sounds'),
-      ' folder (',
-      KO.el('code', null, 'ding.wav'),
-      ' is a sample), a full path like ',
-      KO.el('code', null, 'C:\\Sounds\\boom.mp3'),
-      ', or an https:// link. The file has to be on the PC that runs OBS.',
-    );
+    if (web) {
+      help.append(
+        "Type each reward's name exactly as it is on Kick. For the sound, press ⬆ to upload a file (mp3, wav, ogg…) to your website, pick one you uploaded before, or paste an https:// link.",
+      );
+    } else {
+      help.append(
+        "Type each reward's name exactly as it is on Kick, and the sound to play: a file name from the ",
+        KO.el('code', null, 'features/reward-sounds/sounds'),
+        ' folder (',
+        KO.el('code', null, 'ding.wav'),
+        ' is a sample), a full path like ',
+        KO.el('code', null, 'C:\\Sounds\\boom.mp3'),
+        ', or an https:// link. The file has to be on the PC that runs OBS.',
+      );
+    }
+    // Suggestions for the sound boxes: the sounds already on the website.
+    const names = KO.el('datalist');
+    names.id = `ko-sound-names-${++uid}`;
+    const picker = KO.el('input');
+    picker.type = 'file';
+    picker.accept = 'audio/*,.mp3,.wav,.ogg,.m4a,.opus,.webm,.flac,.aac';
+    picker.hidden = true;
+    let pickingFor = null;
+    root.append(names, picker);
     const list = KO.el('div', 'sound-rows');
     const head = KO.el('div', 'sound-row sound-head');
     head.append(KO.el('span', null, 'Reward name'), KO.el('span', null, 'Sound'));
@@ -87,9 +114,16 @@
       onChange('sounds', items);
     }
 
+    /** Why a sound can't play here, or null if it can. */
+    function problem(sound) {
+      if (web && PC_PATH.test(sound)) return PC_PATH_WEB;
+      return soundUrl(sound) ? null : web ? BAD_SOUND_WEB : BAD_SOUND;
+    }
+
     function check(row) {
       const sound = clean(row.sound.value);
-      if (sound && !soundUrl(sound)) show(row, 'warn', BAD_SOUND);
+      const why = sound ? problem(sound) : null;
+      if (why) show(row, 'warn', why);
       else if (row.result.dataset.kind === 'warn') hide(row);
     }
 
@@ -106,8 +140,9 @@
       const title = row.fallback ? FALLBACK_TEST_TITLE : clean(row.title.value);
       const sound = clean(row.sound.value);
       if (!title) return show(row, 'warn', "Type the reward's name first.");
-      if (!sound) return show(row, 'warn', 'Type a sound first.');
-      if (!soundUrl(sound)) return show(row, 'warn', BAD_SOUND);
+      if (!sound) return show(row, 'warn', web ? 'Upload a sound with ⬆ first.' : 'Type a sound first.');
+      const why = problem(sound);
+      if (why) return show(row, 'warn', why);
       const old = waiting.get(title);
       if (old) clearTimeout(old.timer);
       const w = { row, title, timer: null };
@@ -128,14 +163,26 @@
         row.title.addEventListener('input', save);
         el.append(row.title);
       }
-      row.sound = textInput(sound, fallback ? 'Empty = no sound' : 'ding.wav, C:\\Sounds\\boom.mp3 or https://…', fallback ? 'Sound for any other reward' : 'Sound');
+      const example = web ? 'Upload with ⬆, or an https:// link' : 'ding.wav, C:\\Sounds\\boom.mp3 or https://…';
+      row.sound = textInput(sound, fallback ? 'Empty = no sound' : example, fallback ? 'Sound for any other reward' : 'Sound');
+      row.sound.setAttribute('list', names.id);
       row.sound.addEventListener('input', () => {
         check(row);
         save();
       });
+      el.append(row.sound);
+      if (web) {
+        const up = button('btn small', '⬆', 'Upload a sound file');
+        up.addEventListener('click', () => {
+          pickingFor = row;
+          picker.value = '';
+          picker.click();
+        });
+        el.append(up);
+      }
       const play = button('btn small', '▶', 'Test this sound');
       play.addEventListener('click', () => test(row));
-      el.append(row.sound, play);
+      el.append(play);
       if (fallback) {
         el.append(KO.el('span'));
       } else {
@@ -173,6 +220,21 @@
 
     const anyRow = makeRow('', anySound, true);
     rows.push(anyRow);
+
+    picker.addEventListener('change', () => {
+      const row = pickingFor;
+      const file = picker.files?.[0];
+      pickingFor = null;
+      if (!row || !file || !rows.includes(row)) return;
+      onUpload(file, {
+        status: (kind, text) => { if (rows.includes(row)) show(row, kind, text); },
+        done: (name) => {
+          if (!rows.includes(row)) return;
+          row.sound.value = name;
+          save();
+        },
+      });
+    });
     anyBox.append(anyRow.el, KO.el('span', 'help', "Plays for rewards that aren't listed above. Leave it empty for no sound."));
 
     root.append(group);
@@ -204,7 +266,16 @@
       waiting.delete(w.title);
     }
 
-    return { el: root, showResult };
+    /** Sound files already on the website, offered as suggestions in the sound boxes. */
+    function setSoundNames(list) {
+      names.replaceChildren(...list.map((n) => {
+        const o = KO.el('option');
+        o.value = n;
+        return o;
+      }));
+    }
+
+    return { el: root, showResult, setSoundNames };
   }
 
   Object.assign(KO, { buildSoundsEditor });

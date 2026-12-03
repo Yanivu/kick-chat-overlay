@@ -15,6 +15,15 @@
   const store = {
     get(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } },
     set(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } },
+    remove(key) { try { localStorage.removeItem(key); } catch { /* private mode */ } },
+  };
+
+  // On the website (GitHub Pages) sounds are uploaded to the streamer's repository
+  // through GitHub (github.js). Opened from disk, they go in the sounds folder instead.
+  const onWebsite = /^https?:$/.test(location.protocol) && !!KO.github;
+  const gh = {
+    repo: () => store.get('ko.ghRepo', '') || KO.github?.repoFromLocation(location.href) || '',
+    token: () => store.get('ko.ghToken', ''),
   };
 
   let config = { channel: '', features: {} };
@@ -307,8 +316,89 @@
         if (soundFrameReady) soundFrame.contentWindow.postMessage(msg, '*');
         else pendingTests.push(msg);
       },
+      onUpload: onWebsite ? uploadSoundFile : null,
     });
     box.append(off, soundsEditor.el, resetFoot(f, renderSoundsTab));
+    refreshSoundNames();
+  }
+
+  // ---------- Uploading sounds to the website ----------
+
+  function setGhState(kind, text) {
+    const p = $('#gh-state');
+    p.dataset.kind = kind;
+    p.textContent = text;
+  }
+
+  function showGhState() {
+    if (gh.token()) setGhState('ok', `✓ Key saved. Uploads go to ${gh.repo() || '(type the repository above)'}.`);
+    else setGhState('info', 'No key saved yet.');
+  }
+
+  /** Sounds already on the website, as suggestions in the sound boxes. */
+  async function refreshSoundNames() {
+    if (!onWebsite || !soundsEditor || !gh.repo()) return;
+    try {
+      const list = await KO.github.listSounds({ token: gh.token(), repo: gh.repo() });
+      soundsEditor.setSoundNames(list.map((s) => s.name));
+    } catch {
+      // Only suggestions; uploading reports its own errors.
+    }
+  }
+
+  async function uploadSoundFile(file, ui) {
+    if (!gh.token()) {
+      ui.status('warn', 'Set up uploading first: paste a GitHub key under "Upload to your website" (on the right).');
+      $('#gh-token').focus();
+      return;
+    }
+    ui.status('info', `Uploading ${file.name}…`);
+    try {
+      const done = await KO.github.uploadSound({
+        token: gh.token(),
+        repo: gh.repo(),
+        file,
+        confirmReplace: async (name) => confirm(`A sound called "${name}" is already on your website. Replace it?`),
+      });
+      if (!done) return ui.status('info', 'Not uploaded: the sound on your website was kept.');
+      ui.done(done.name);
+      refreshSoundNames();
+      ui.status('info', `Uploaded ${done.name}. Your website is publishing it, usually within a minute…`);
+      const url = new URL(`../../${KO.github.SOUNDS_DIR}/${encodeURIComponent(done.name)}`, location.href).href;
+      if (await KO.github.waitUntilOnline(url)) ui.status('ok', `✓ ${done.name} is on your website. Press ▶ to test it.`);
+      else ui.status('warn', `${done.name} was uploaded, but your website hasn't shown it yet. Check that GitHub Pages is on (repository Settings → Pages), then press ▶ in a minute.`);
+    } catch (err) {
+      ui.status('error', `⚠ ${err.message}`);
+    }
+  }
+
+  function setupUploadPanel() {
+    if (!onWebsite) return;
+    $('#upload-panel').hidden = false;
+    $('#gh-repo').value = gh.repo();
+    showGhState();
+    $('#gh-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const repo = $('#gh-repo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$|\/+$/g, '');
+      const token = $('#gh-token').value.trim() || gh.token();
+      $('#gh-repo').value = repo;
+      setGhState('info', 'Checking the key…');
+      try {
+        const { name } = await KO.github.checkAccess({ token, repo });
+        store.set('ko.ghRepo', repo);
+        store.set('ko.ghToken', token);
+        $('#gh-token').value = '';
+        setGhState('ok', `✓ The key works. Uploads go to ${name}.`);
+        refreshSoundNames();
+      } catch (err) {
+        setGhState('error', `⚠ ${err.message}`);
+      }
+    });
+    $('#gh-forget').addEventListener('click', () => {
+      store.remove('ko.ghToken');
+      $('#gh-token').value = '';
+      setGhState('info', 'Key removed from this browser. You can also delete it on GitHub (Settings → Developer settings → Personal access tokens).');
+    });
   }
 
   function startTestPlayer() {
@@ -372,6 +462,7 @@
       save();
       renderSidebar();
       renderEditor();
+      setupUploadPanel();
       showTab(tab);
     });
 })();

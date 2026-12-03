@@ -1,6 +1,6 @@
 # Kick Chat Overlay: notes for Claude
 
-OBS browser-source chat overlay for Kick.com with a dashboard and a drop-in feature system. **No server**: OBS loads `public/overlay/index.html` from disk via a `file:///…#c=<settings>` link, and the page connects to Kick itself. User docs: README.md (setup, OBS) and FEATURES.md (feature API). Read those first.
+OBS browser-source chat overlay for Kick.com with a dashboard and a drop-in feature system. **No server of our own**: OBS loads `public/overlay/index.html` via a `…#c=<settings>` link, either from disk (`file:///`) or from the streamer's GitHub Pages site (`https://<user>.github.io/<repo>/`), and the page connects to Kick itself. Everything has to keep working both ways. User docs: README.md (setup, OBS, website) and FEATURES.md (feature API). Read those first.
 
 ## Run / test
 
@@ -19,6 +19,8 @@ OBS browser-source chat overlay for Kick.com with a dashboard and a drop-in feat
 - Dashboard ↔ preview iframe: settings via the iframe's URL hash; test events / clear via `postMessage` (`ko-test` with optional `title`, `ko-clear`); connection status back via `ko-status`; feature results back via `ko-report` (`api.report`, preview only). Test events carry `evt.test = true`.
 - Reward sounds tab: ▶ posts `ko-test` to a hidden test-player iframe: the sound link with no channel, the feature forced on, and `p=dark`. The first `ko-status` from it means its features are running, and tests clicked before that wait. In preview the feature plays only `evt.test` rewards: real ones play in OBS, and also playing them in an open dashboard would come through twice on stream. The iframe needs `allow="autoplay *"`. Plain `autoplay` means the frame's own origin, which a `file://` page never matches, so Chrome blocks the sound (verified in headless Chromium with its default autoplay policy).
 - Reward sounds settings: `sounds` is a `list` of `"<reward title>\t<sound>"` items (`*` = any other reward), written by the tab's row editor. `soundUrl` takes a name in `features/reward-sounds/sounds/`, a Windows/macOS absolute path (→ `file:///`), or http(s)/file links, and rejects other schemes and `..`.
+- Website: GitHub Pages serves the repo root from `main` as-is. `.nojekyll` stops Jekyll from processing it, and the root `index.html` redirects to the dashboard like `Dashboard.html` does. Everything uses relative paths, and Kick/7TV/Pusher accept any origin, so the same files work on `https://`. An `https://` page can't load `file:///` sounds, so the Sounds tab warns about PC paths there.
+- Uploading sounds (website only, `public/dashboard/github.js`): ⬆ sends the file to `features/reward-sounds/sounds/<safe name>` on the repo's default branch through the GitHub contents API. To replace a file it lists the folder for its sha and asks first. Then it polls the site URL with HEAD and a cache-busting `?v=` until Pages serves it. The key is a fine-grained token (Contents: read and write on that repo), kept only in the dashboard's localStorage (`ko.ghToken`, `ko.ghRepo`) and sent only to api.github.com. Never put it in a link or settings. The repo is guessed from `<owner>.github.io/<repo>/`. ⬆ and the upload panel only appear on http(s) pages. Tested in tests/github.test.js with a fake fetch, and in Chromium against a faked API (Playwright `route`).
 - `features/index.js` lists the feature folders (a page can't list a directory).
 - The link is the only trust boundary: `decodeConfig` + `featureState` coerce every value against the schema.
 
@@ -45,3 +47,4 @@ Appearance → Text direction (`textDirection`: `ltr` | `rtl` | `auto`). `render
 - History: v1 had a local Node server (live dashboard edits, Hide/Spotlight from the dashboard). The user chose to drop it so nothing has to run in the background; Spotlight and the dashboard's live chat feed went with it.
 - Not yet tested inside real OBS (OBS wasn't installed on the dev PC): confirm OBS accepts the `file:///…#c=` URL in a Browser source with "Local file" unticked.
 - Reward sounds not yet tested with a real Kick redemption (the `RewardRedeemedEvent` shape is still inferred) or in OBS (`file://` audio, "Control audio via OBS").
+- The website (GitHub Pages) and uploads against the real GitHub API aren't tested live yet: the repo was private, and Pages needs it public (or GitHub Pro).

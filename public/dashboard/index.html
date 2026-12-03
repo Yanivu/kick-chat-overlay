@@ -93,6 +93,29 @@
         </ol>
         <input id="sound-url" class="obs-url" readonly aria-label="Sound link">
       </div>
+      <div class="panel" id="upload-panel" hidden>
+        <div class="panel-head"><h2>Upload to your website</h2></div>
+        <p class="muted small panel-text">The ⬆ buttons put sound files on your website through GitHub. Set it up once, with a key that can only change this one repository:</p>
+        <ol class="steps small">
+          <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → new fine-grained token</a>.</li>
+          <li>Name it “Chat overlay sounds” and pick an expiration.</li>
+          <li>Repository access: <b>Only select repositories</b> → your overlay repository.</li>
+          <li>Permissions: <b>Contents</b> → <b>Read and write</b>.</li>
+          <li>Generate the token, copy it, and paste it here.</li>
+        </ol>
+        <form id="gh-form" class="gh-form" autocomplete="off">
+          <label for="gh-repo">Repository</label>
+          <input id="gh-repo" type="text" placeholder="you/kick-chat-overlay" spellcheck="false">
+          <label for="gh-token">Key</label>
+          <input id="gh-token" type="password" placeholder="github_pat_…" spellcheck="false">
+          <div class="gh-actions">
+            <button type="submit" class="btn small primary">Save key</button>
+            <button type="button" class="btn small ghost" id="gh-forget">Remove key</button>
+          </div>
+        </form>
+        <p id="gh-state" class="small gh-state"></p>
+        <p class="muted small panel-text">The key stays in this browser. It's only sent to GitHub, never put in your OBS links.</p>
+      </div>
       <div class="panel">
         <div class="panel-head"><h2>Testing</h2></div>
         <p class="muted small panel-text">▶ plays a sound here, the same way OBS will. Real redemptions only play in OBS, so with this page open you never hear them twice. To test for real, redeem a reward from another Kick account.</p>
@@ -107,6 +130,7 @@
   <script src="../shared/fonts.js"></script>
   <script src="../shared/render.js"></script>
   <script src="form.js"></script>
+  <script src="github.js"></script>
   <script src="sounds.js"></script>
   <script src="dashboard.js"></script>
 </body>
