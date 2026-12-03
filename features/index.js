@@ -6,6 +6,7 @@ KO.featureList = [
   'highlights',
   'avatars',
   'chat-alerts',
+  'reward-sounds',
   'mod-sync',
   'custom-css',
 ];

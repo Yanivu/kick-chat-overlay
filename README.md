@@ -14,6 +14,18 @@ A chat overlay for OBS that shows your **Kick.com** chat on stream, with a dashb
 
 The link points to this folder on this PC. If OBS runs on a different computer, put this folder on that computer and open `Dashboard.html` there.
 
+## Reward sounds
+
+Play a sound when a viewer redeems one of your channel point rewards. The sounds have their own Browser source in OBS, so they keep playing when chat is hidden and get their own fader in the Audio Mixer.
+
+1. Put your sound files (mp3, wav or ogg) in **`features/reward-sounds/sounds/`**. `ding.wav` is a sample. A full path (`C:\Sounds\boom.mp3`) or an `https://` link works too.
+2. In the dashboard, open the **Reward sounds** tab. For each reward, type its name exactly as it is on Kick and the sound file. **▶** plays it right there, the same way OBS will, and tells you if the file can't be found. *Any other reward* is an optional sound for rewards you didn't list.
+3. Click **Copy sound link** (top right on that tab).
+4. In OBS: **Sources → + → Browser**, name it "Reward sounds". Leave **Local file** unticked, paste the link into **URL**, and tick **Control audio via OBS**. Any size works; nothing shows on screen.
+5. OBS only plays sound from sources in the scene that's live, so add the source to each scene where you want sounds (**Sources → + → Browser → Add Existing**). To hear the sounds yourself, open **Edit → Advanced Audio Properties** and set the source's Audio Monitoring to **Monitor and Output**.
+
+Real redemptions only play in OBS, never in the dashboard, so you don't hear them twice while the dashboard is open. To try it for real, redeem a reward from a second Kick account. Like the chat link, copy the sound link again after changing sounds.
+
 ## What's included
 
 | Feature | What it does |
@@ -24,6 +36,7 @@ The link points to this folder on this PC. If OBS runs on a different computer, 
 | **Highlights** | Highlight mentions of you, keywords, or chosen users; tag first-time chatters; color-code roles |
 | **Avatars** | Each chatter's Kick profile picture next to their name, or their first letter if they have none (off by default) |
 | **Chat alerts** | Subs, resubs, gifted subs, raids, Kicks and channel point rewards appear as highlighted rows, worded in any language you like |
+| **Reward sounds** | A sound of your choice for each channel point reward, from its own Browser source (see above) |
 | **Mod sync** | Messages deleted on Kick, banned/timed-out users and chat clears disappear from the overlay |
 | **Custom CSS** | Write your own CSS for complete control (off by default) |
 
@@ -51,7 +64,7 @@ The dashboard builds the settings page from your feature's `settings` list autom
 ```
 Dashboard.html       shortcut to the dashboard
 public/
-  overlay/           the page OBS shows
+  overlay/           the page OBS shows (chat, or with &only=… a feature's own source)
   dashboard/         the dashboard
   shared/            Kick connection, message parsing, settings, rendering
 features/            one folder per feature, plus index.js listing them

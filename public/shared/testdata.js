@@ -67,8 +67,11 @@
     };
   }
 
-  /** @returns {{event: string, data: object}} */
-  function makeTest(type, channel) {
+  /**
+   * opts.title: reward name for a test reward (the Reward sounds tab's ▶ buttons).
+   * @returns {{event: string, data: object}}
+   */
+  function makeTest(type, channel, opts = {}) {
     switch (type) {
       case 'reply':
         return {
@@ -100,7 +103,7 @@
           data: { gift_transaction_id: crypto.randomUUID(), sender: { id: 1, username: pick(NAMES) }, gift: { amount: pick([100, 500, 1000, 5000]), name: pick(['Rage Quit', 'Hell Yeah', 'Full Send', 'Yap']) }, message: pick(['', 'take my kicks!', 'GG!']) },
         };
       case 'reward':
-        return { event: 'RewardRedeemedEvent', data: { username: pick(NAMES), reward_title: pick(['Hydrate!', 'Do 10 pushups', 'Pick the next game']), user_input: pick(['', 'drink water bro', 'Minecraft']) } };
+        return { event: 'RewardRedeemedEvent', data: { username: pick(NAMES), reward_title: opts.title || pick(['Hydrate!', 'Do 10 pushups', 'Pick the next game']), user_input: pick(['', 'drink water bro', 'Minecraft']) } };
       case 'chat':
       default:
         return { event: 'App\\Events\\ChatMessageEvent', data: chatData(channel) };

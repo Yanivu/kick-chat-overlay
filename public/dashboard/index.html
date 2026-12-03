@@ -19,9 +19,13 @@
     <div class="spacer"></div>
     <button type="button" class="btn primary" id="copy-btn">Copy OBS link</button>
   </header>
-  <div id="changed" class="changed" hidden>Settings changed. Click <b>Copy OBS link</b> and paste it over the old link in your OBS browser source.</div>
+  <nav class="tabs" role="tablist" aria-label="Browser sources">
+    <button type="button" class="tab on" role="tab" data-tab="chat" aria-selected="true" aria-controls="tab-chat">Chat overlay<span class="stale-dot" title="Settings changed: copy this link again" hidden></span></button>
+    <button type="button" class="tab" role="tab" data-tab="sounds" aria-selected="false" aria-controls="tab-sounds">Reward sounds<span class="stale-dot" title="Settings changed: copy this link again" hidden></span></button>
+  </nav>
+  <div id="changed" class="changed" hidden></div>
 
-  <main class="layout">
+  <main class="layout" id="tab-chat" role="tabpanel">
     <aside class="sidebar">
       <div class="sidebar-head"><h2>Features</h2></div>
       <ul id="feature-list" class="feature-list"></ul>
@@ -72,6 +76,30 @@
     </section>
   </main>
 
+  <main class="layout sounds-layout" id="tab-sounds" role="tabpanel" hidden>
+    <section class="editor" id="sounds-editor" aria-live="polite"></section>
+
+    <section class="side">
+      <div class="panel">
+        <div class="panel-head"><h2>Add to OBS</h2></div>
+        <p class="muted small panel-text">Reward sounds play from their own Browser source, so they keep playing when chat is hidden and get their own fader in OBS.</p>
+        <ol class="steps">
+          <li>Click <b>Copy sound link</b> (top right).</li>
+          <li>In OBS: <b>Sources → + → Browser</b>, name it “Reward sounds”. Leave “Local file” unticked and paste the link into <b>URL</b>. Any size works; nothing shows on screen.</li>
+          <li>Tick <b>Control audio via OBS</b>.</li>
+          <li>OBS only plays sound from sources in the scene that's live, so add it to each scene: <b>Sources → + → Browser → Add Existing</b>.</li>
+          <li>To hear the sounds yourself: <b>Edit → Advanced Audio Properties</b>, Audio Monitoring → <b>Monitor and Output</b>.</li>
+          <li>Changed sounds here? Copy the link again and paste it over the old one.</li>
+        </ol>
+        <input id="sound-url" class="obs-url" readonly aria-label="Sound link">
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Testing</h2></div>
+        <p class="muted small panel-text">▶ plays a sound here, the same way OBS will. Real redemptions only play in OBS, so with this page open you never hear them twice. To test for real, redeem a reward from another Kick account.</p>
+      </div>
+    </section>
+  </main>
+
   <div id="toast" class="toast" role="status" hidden></div>
   <!-- Plain scripts (not modules) so this page works when opened straight from disk. -->
   <script src="../shared/settings.js"></script>
@@ -79,6 +107,7 @@
   <script src="../shared/fonts.js"></script>
   <script src="../shared/render.js"></script>
   <script src="form.js"></script>
+  <script src="sounds.js"></script>
   <script src="dashboard.js"></script>
 </body>
 </html>

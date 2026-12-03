@@ -7,7 +7,7 @@
 
   KO.features = [];
 
-  const blank = (id) => ({ id, name: id, description: '', order: 50, core: false, enabledByDefault: true, css: false, settings: [], def: {}, error: null });
+  const blank = (id) => ({ id, name: id, description: '', order: 50, core: false, enabledByDefault: true, css: false, ownSource: false, settings: [], def: {}, error: null });
   const sort = () => KO.features.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 
   function register(id, def) {
@@ -23,6 +23,7 @@
         core: !!def.core,
         enabledByDefault: def.enabledByDefault !== false,
         css: !!def.css,
+        ownSource: !!def.ownSource,
         settings: KO.normalizeSchema(def.settings, id),
       });
     } catch (err) {
@@ -81,5 +82,13 @@
     return msg;
   }
 
-  Object.assign(KO, { register, loadScript, loadFeatures, runOnMessage });
+  /**
+   * Does a feature run on this page? Features with `ownSource: true` get their own
+   * OBS Browser source (overlay link with &only=<id>) and never run in the chat overlay.
+   */
+  function runsHere(f, only) {
+    return only ? f.id === only : !f.ownSource;
+  }
+
+  Object.assign(KO, { register, loadScript, loadFeatures, runOnMessage, runsHere });
 })();

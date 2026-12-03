@@ -88,6 +88,19 @@ input[type="text"], input:not([type]), textarea { unicode-bidi: plaintext; }
 .status[data-state="error"] .dot { background: var(--danger); }
 @keyframes pulse { to { opacity: .35; } }
 
+/* ---------- Tabs (one per OBS Browser source) ---------- */
+
+.tabs { display: flex; gap: 4px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.tab {
+  position: relative; margin-bottom: -1px; padding: 10px 14px;
+  border: 0; border-bottom: 2px solid transparent; background: transparent;
+  color: var(--muted); font: inherit; font-weight: 650; cursor: pointer;
+}
+.tab:hover { color: var(--text); }
+.tab.on { color: var(--text); border-bottom-color: var(--accent); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px 6px 0 0; }
+.stale-dot { display: inline-block; width: 7px; height: 7px; margin-inline-start: 7px; border-radius: 50%; background: var(--warn); vertical-align: middle; }
+
 /* ---------- Layout ---------- */
 
 .layout {
@@ -153,10 +166,31 @@ input[type="text"], input:not([type]), textarea { unicode-bidi: plaintext; }
 .steps li { margin-bottom: 4px; }
 .obs-url { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); }
 
+.panel-text { margin: 0 0 10px; line-height: 1.45; }
+
 .changed {
   padding: 8px 16px; text-align: center;
   background: rgba(255, 176, 32, .12); border-bottom: 1px solid rgba(255, 176, 32, .4); color: #ffd58a;
 }
+.changed > div + div { margin-top: 4px; }
+.linkish { all: unset; color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.linkish:focus-visible { outline: 2px solid var(--accent); border-radius: 3px; }
+
+/* ---------- Reward sounds tab ---------- */
+
+.sounds-help { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.sounds-help code, .sound-result code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--text); background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.sound-rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.sound-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 34px 34px; gap: 6px 8px; align-items: center; }
+.sound-row .btn.small { height: 34px; padding: 0; }
+.sound-head { font-size: 12px; font-weight: 700; color: var(--muted); }
+.sound-any { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.sound-any .help { color: var(--muted); font-size: 12px; }
+.sound-any-label { font-weight: 600; font-size: 13px; }
+.sound-result { grid-column: 1 / -1; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.sound-result[data-kind="ok"] { color: var(--accent); }
+.sound-result[data-kind="warn"] { color: var(--warn); }
+.sound-result[data-kind="error"] { color: #ff9a9d; }
 
 /* ---------- Toast ---------- */
 
@@ -181,4 +215,16 @@ input[type="text"], input:not([type]), textarea { unicode-bidi: plaintext; }
   .channel-form { flex: 1 1 100%; }
   .editor { padding: 16px; }
   .fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The Reward sounds tab has no sidebar: editor + side column. */
+.layout.sounds-layout { grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); }
+@media (max-width: 1280px) {
+  .layout.sounds-layout { grid-template-columns: minmax(0, 1fr) 320px; }
+  .sounds-layout .side { grid-column: auto; position: sticky; display: flex; }
+}
+@media (max-width: 860px) {
+  .layout.sounds-layout { grid-template-columns: minmax(0, 1fr); }
+  .sounds-layout .side { position: static; }
+  .tabs { padding: 0 10px; }
 }

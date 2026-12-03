@@ -1,11 +1,16 @@
-// Dashboard: edit settings, watch the live preview, copy the OBS link.
-// Settings are encoded into the overlay link; the last state is also kept in
+// Dashboard: edit settings, watch the live preview, copy the OBS links.
+// Settings are encoded into the overlay links; the last state is also kept in
 // this browser so the dashboard reopens where you left off.
+//
+// Two tabs, one per OBS Browser source: "Chat overlay" (every feature except
+// those with ownSource) and "Reward sounds" (the reward-sounds feature, whose
+// link adds &only=reward-sounds).
 (() => {
   const KO = globalThis.KO;
   const $ = (sel) => document.querySelector(sel);
   const OVERLAY_URL = new URL('../overlay/index.html', location.href).href;
   const SLUG_RE = /^[a-zA-Z0-9_-]{1,40}$/;
+  const SOUNDS = 'reward-sounds';
 
   const store = {
     get(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } },
@@ -15,10 +20,23 @@
   let config = { channel: '', features: {} };
   let selected = store.get('ko.selected', 'appearance');
   let bg = store.get('ko.bg', 'checker');
-  let encoded = '';
+  let tab = store.get('ko.tab', 'chat') === 'sounds' ? 'sounds' : 'chat';
+  const links = { chat: '', sounds: '' }; // encoded settings of each link
+
+  // The Reward sounds tab tests sounds in a hidden copy of the sound overlay.
+  let soundsEditor = null;
+  let soundFrame = null;
+  let soundFrameReady = false;
+  const pendingTests = [];
 
   const featureById = (id) => KO.features.find((f) => f.id === id);
-  const obsLink = () => `${OVERLAY_URL}#c=${encoded}`;
+  const chatFeatures = () => KO.features.filter((f) => !f.ownSource);
+  const soundFeature = () => {
+    const f = featureById(SOUNDS);
+    return f && !f.error ? f : null;
+  };
+  const chatLink = () => `${OVERLAY_URL}#c=${links.chat}`;
+  const soundLink = () => `${OVERLAY_URL}#c=${links.sounds}&only=${SOUNDS}`;
 
   let toastTimer;
   function toast(text, isError = false) {
@@ -30,16 +48,87 @@
     toastTimer = setTimeout(() => { t.hidden = true; }, isError ? 6000 : 2500);
   }
 
-  /** Re-encode settings and push them to the preview, link box and storage. */
+  /** The test player: the sound overlay with sounds on, no Kick connection, in preview mode. */
+  function testPlayerUrl(f) {
+    const entry = { ...(config.features[f.id] || {}), enabled: true };
+    return `${OVERLAY_URL}#c=${KO.encodeConfig({ channel: '', features: { [f.id]: entry } }, [f])}&only=${f.id}&p=dark`;
+  }
+
+  /** Re-encode settings and push them to the previews, link boxes and storage. */
   function save() {
-    encoded = KO.encodeConfig(config, KO.features);
-    store.set('ko.config', encoded);
-    $('#preview').src = `${OVERLAY_URL}#c=${encoded}&p=${encodeURIComponent(bg)}`;
-    $('#obs-url').value = obsLink();
-    $('#changed').hidden = encoded === store.get('ko.copied', null);
+    store.set('ko.config', KO.encodeConfig(config, KO.features));
+    links.chat = KO.encodeConfig(config, chatFeatures());
+    $('#preview').src = `${OVERLAY_URL}#c=${links.chat}&p=${encodeURIComponent(bg)}`;
+    $('#obs-url').value = chatLink();
+    const f = soundFeature();
+    if (f) {
+      links.sounds = KO.encodeConfig(config, [f]);
+      $('#sound-url').value = soundLink();
+      if (soundFrame) soundFrame.src = testPlayerUrl(f);
+    }
+    renderChanged();
   }
 
   const entry = (f) => (config.features[f.id] ??= { values: {} });
+
+  // ---------- "Settings changed" notice ----------
+
+  function changedLine(id) {
+    const line = KO.el('div');
+    const sounds = id === 'sounds';
+    if (tab === id) {
+      line.append(
+        sounds ? 'Sound settings changed. Click ' : 'Settings changed. Click ',
+        KO.el('b', null, sounds ? 'Copy sound link' : 'Copy OBS link'),
+        sounds ? ' and paste it over the old link in your Reward sounds browser source.' : ' and paste it over the old link in your OBS browser source.',
+      );
+    } else {
+      const open = KO.el('button', 'linkish', sounds ? 'Reward sounds' : 'Chat overlay');
+      open.type = 'button';
+      open.addEventListener('click', () => showTab(id));
+      line.append(open, ' settings changed too: open that tab, copy its link again and paste it over the old one in OBS.');
+    }
+    return line;
+  }
+
+  function renderChanged() {
+    const chatStale = links.chat !== store.get('ko.copied', null);
+    // Only once the sound link was copied: people who don't use sounds never see this.
+    const copiedSounds = store.get(`ko.copied.${SOUNDS}`, null);
+    const soundsStale = !!soundFeature() && copiedSounds !== null && links.sounds !== copiedSounds;
+    $('.tab[data-tab="chat"] .stale-dot').hidden = !chatStale;
+    $('.tab[data-tab="sounds"] .stale-dot').hidden = !soundsStale;
+    const box = $('#changed');
+    box.replaceChildren();
+    if (chatStale) box.append(changedLine('chat'));
+    if (soundsStale) box.append(changedLine('sounds'));
+    box.hidden = !box.childElementCount;
+  }
+
+  // ---------- Tabs ----------
+
+  function showTab(id) {
+    tab = id === 'sounds' ? 'sounds' : 'chat';
+    store.set('ko.tab', tab);
+    $('#tab-chat').hidden = tab !== 'chat';
+    $('#tab-sounds').hidden = tab !== 'sounds';
+    for (const b of document.querySelectorAll('.tab')) {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    }
+    $('#copy-btn').textContent = tab === 'sounds' ? 'Copy sound link' : 'Copy OBS link';
+    if (tab === 'sounds') {
+      if (!soundsEditor) renderSoundsTab();
+      startTestPlayer();
+    }
+    renderChanged();
+  }
+
+  $('.tabs').addEventListener('click', (e) => {
+    const id = e.target.closest('.tab')?.dataset.tab;
+    if (id) showTab(id);
+  });
 
   // ---------- Channel ----------
 
@@ -53,12 +142,22 @@
   });
 
   addEventListener('message', (e) => {
-    if (e.source !== $('#preview').contentWindow || e.data?.type !== 'ko-status') return;
-    $('#status').dataset.state = e.data.status.state;
-    $('.status-text').textContent = e.data.status.message;
+    if (e.source === $('#preview').contentWindow) {
+      if (e.data?.type !== 'ko-status') return;
+      $('#status').dataset.state = e.data.status.state;
+      $('.status-text').textContent = e.data.status.message;
+      return;
+    }
+    if (!soundFrame || e.source !== soundFrame.contentWindow) return;
+    // The player reports its (idle) connection state once its features are running.
+    if (e.data?.type === 'ko-status' && !soundFrameReady) {
+      soundFrameReady = true;
+      for (const msg of pendingTests.splice(0)) soundFrame.contentWindow.postMessage(msg, '*');
+    }
+    if (e.data?.type === 'ko-report' && e.data.feature === SOUNDS) soundsEditor?.showResult(e.data.data);
   });
 
-  // ---------- Sidebar ----------
+  // ---------- Chat tab: sidebar ----------
 
   function setEnabled(f, enabled) {
     entry(f).enabled = enabled;
@@ -81,7 +180,7 @@
   function renderSidebar() {
     const list = $('#feature-list');
     list.replaceChildren();
-    for (const f of KO.features) {
+    for (const f of chatFeatures()) {
       const enabled = !f.error && KO.featureState(f, config).enabled;
       const li = KO.el('li', 'feature-item');
       li.classList.toggle('selected', f.id === selected);
@@ -108,19 +207,9 @@
     renderEditor();
   }
 
-  // ---------- Editor ----------
+  // ---------- Editors ----------
 
-  function renderEditor() {
-    const box = $('#editor');
-    const f = featureById(selected) || KO.features[0];
-    box.replaceChildren();
-    if (!f) {
-      box.append(KO.el('p', 'muted', 'No features found. Check features/index.js.'));
-      return;
-    }
-    selected = f.id;
-    const { enabled, values } = f.error ? { enabled: false, values: {} } : KO.featureState(f, config);
-
+  function editorHead(f, enabled, onToggle) {
     const head = KO.el('div', 'editor-head');
     const titles = KO.el('div');
     titles.style.flex = '1';
@@ -129,16 +218,48 @@
     head.append(titles);
     if (!f.core && !f.error) {
       const { sw, input } = switchEl(enabled, `Turn ${f.name} on or off`, false);
-      input.addEventListener('change', () => setEnabled(f, input.checked));
+      input.addEventListener('change', () => onToggle(input.checked));
       head.append(sw);
     }
-    box.append(head);
+    return head;
+  }
 
+  function errorNotice(f) {
+    const n = KO.el('div', 'notice error');
+    n.append(KO.el('b', null, 'This feature failed to load. '), document.createTextNode('Fix its feature.js, then refresh this page (F5).'));
+    n.append(KO.el('pre', null, f.error));
+    return n;
+  }
+
+  function resetFoot(f, rerender) {
+    const foot = KO.el('div', 'editor-foot');
+    const reset = KO.el('button', 'btn small ghost', 'Reset to defaults');
+    reset.type = 'button';
+    reset.addEventListener('click', () => {
+      if (!confirm(`Reset all "${f.name}" settings to their defaults?`)) return;
+      entry(f).values = {};
+      save();
+      rerender();
+    });
+    foot.append(reset);
+    return foot;
+  }
+
+  function renderEditor() {
+    const box = $('#editor');
+    const features = chatFeatures();
+    const f = features.find((x) => x.id === selected) || features[0];
+    box.replaceChildren();
+    if (!f) {
+      box.append(KO.el('p', 'muted', 'No features found. Check features/index.js.'));
+      return;
+    }
+    selected = f.id;
+    const { enabled, values } = f.error ? { enabled: false, values: {} } : KO.featureState(f, config);
+
+    box.append(editorHead(f, enabled, (on) => setEnabled(f, on)));
     if (f.error) {
-      const n = KO.el('div', 'notice error');
-      n.append(KO.el('b', null, 'This feature failed to load. '), document.createTextNode('Fix its feature.js, then refresh this page (F5).'));
-      n.append(KO.el('pre', null, f.error));
-      box.append(n);
+      box.append(errorNotice(f));
       return;
     }
     if (!enabled) box.append(KO.el('div', 'notice', 'This feature is off. Turn it on with the switch to use it on your overlay.'));
@@ -151,20 +272,60 @@
       entry(f).values[key] = value;
       save();
     }));
-    const foot = KO.el('div', 'editor-foot');
-    const reset = KO.el('button', 'btn small ghost', 'Reset to defaults');
-    reset.type = 'button';
-    reset.addEventListener('click', () => {
-      if (!confirm(`Reset all "${f.name}" settings to their defaults?`)) return;
-      entry(f).values = {};
-      save();
-      renderEditor();
-    });
-    foot.append(reset);
-    box.append(foot);
+    box.append(resetFoot(f, renderEditor));
   }
 
-  // ---------- Preview, tests, OBS link ----------
+  // Built once (switching tabs keeps half-typed rows); rebuilt only on reset.
+  function renderSoundsTab() {
+    const box = $('#sounds-editor');
+    box.replaceChildren();
+    soundsEditor = null;
+    const f = featureById(SOUNDS);
+    if (!f) {
+      box.append(KO.el('p', 'muted', `The ${SOUNDS} feature is missing. Check features/index.js.`));
+      return;
+    }
+    const { enabled, values } = f.error ? { enabled: false, values: {} } : KO.featureState(f, config);
+    const off = KO.el('div', 'notice', "Reward sounds are off, so OBS won't play them. Turn them on with the switch. (▶ still works here, so you can try them first.)");
+    off.hidden = enabled;
+    box.append(editorHead(f, enabled, (on) => {
+      entry(f).enabled = on;
+      off.hidden = on;
+      save();
+    }));
+    if (f.error) {
+      box.append(errorNotice(f));
+      return;
+    }
+    soundsEditor = KO.buildSoundsEditor(f, values, {
+      onChange: (key, value) => {
+        entry(f).values[key] = value;
+        save();
+      },
+      onTest: (title) => {
+        const msg = { type: 'ko-test', kind: 'reward', title };
+        if (soundFrameReady) soundFrame.contentWindow.postMessage(msg, '*');
+        else pendingTests.push(msg);
+      },
+    });
+    box.append(off, soundsEditor.el, resetFoot(f, renderSoundsTab));
+  }
+
+  function startTestPlayer() {
+    const f = soundFeature();
+    if (soundFrame || !f) return;
+    soundFrame = KO.el('iframe');
+    soundFrame.title = 'Reward sounds test player';
+    soundFrame.hidden = true;
+    // Lets the frame play sound after a click on this page. It has to be "*":
+    // plain "autoplay" only covers the frame's own origin, and a page opened
+    // from disk has no origin that can match, so Chrome would block the sound.
+    soundFrame.setAttribute('allow', 'autoplay *');
+    soundFrame.src = testPlayerUrl(f);
+    document.body.append(soundFrame);
+  }
+
+  // ---------- Preview, tests, OBS links ----------
 
   $('#bg-picker').addEventListener('click', (e) => {
     const b = e.target.closest('button')?.dataset.bg;
@@ -183,16 +344,19 @@
   $('#clear-btn').addEventListener('click', () => post({ type: 'ko-clear' }));
 
   $('#copy-btn').addEventListener('click', async () => {
-    const input = $('#obs-url');
+    const sounds = tab === 'sounds';
+    if (sounds && !soundFeature()) return toast('Reward sounds failed to load, so there is no link to copy. Refresh this page (F5).', true);
+    const input = sounds ? $('#sound-url') : $('#obs-url');
     try {
       await navigator.clipboard.writeText(input.value);
     } catch {
       input.select();
       document.execCommand('copy');
     }
-    store.set('ko.copied', encoded);
-    $('#changed').hidden = true;
-    toast('OBS link copied. Paste it into your Browser source URL.');
+    if (sounds) store.set(`ko.copied.${SOUNDS}`, links.sounds);
+    else store.set('ko.copied', links.chat);
+    renderChanged();
+    toast(sounds ? 'Sound link copied. Paste it into your Reward sounds Browser source URL.' : 'OBS link copied. Paste it into your Browser source URL.');
   });
 
   // ---------- Start ----------
@@ -208,5 +372,6 @@
       save();
       renderSidebar();
       renderEditor();
+      showTab(tab);
     });
 })();

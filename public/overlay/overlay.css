@@ -29,6 +29,9 @@ body {
   line-height: 1.35;
 }
 
+/* A feature's own Browser source (link with &only=...): no chat, nothing to see. */
+body.solo #chat { display: none; }
+
 /* Preview backgrounds (only inside the dashboard). */
 body.preview { color-scheme: dark; }
 body.preview.bg-checker {
