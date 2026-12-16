@@ -131,6 +131,7 @@ input[type="text"], input:not([type]), textarea { unicode-bidi: plaintext; }
 .editor-head .switch { margin-top: 4px; }
 .notice { margin: 0 0 14px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); line-height: 1.45; }
 .notice.error { border-color: rgba(255, 90, 95, .5); background: rgba(255, 90, 95, .08); }
+.notice.warn { border-color: rgba(255, 176, 32, .5); background: rgba(255, 176, 32, .08); }
 .notice pre { margin: 6px 0 0; white-space: pre-wrap; font-size: 12px; color: #ffb3b5; max-height: 220px; overflow: auto; }
 .actions-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 

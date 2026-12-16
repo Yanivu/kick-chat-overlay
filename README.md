@@ -35,7 +35,7 @@ Play a sound when a viewer redeems one of your channel point rewards. The sounds
    - **From this folder:** put the files in **`features/reward-sounds/sounds/`** (`ding.wav` is a sample) and type the file name. A full path (`C:\Sounds\boom.mp3`) works too, but only from `Dashboard.html`: a website isn't allowed to play files from your PC.
    - An `https://` link to a sound online works either way.
 2. On the **Reward sounds** tab, type each reward's name exactly as it is on Kick next to its sound. **▶** plays it right there, the same way OBS will, and tells you if the file can't be found. *Any other reward* is an optional sound for rewards you didn't list.
-3. Click **Copy sound link** (top right on that tab).
+3. Set your channel at the top if you haven't (the sound link listens to it), then click **Copy sound link** (top right on that tab).
 4. In OBS: **Sources → + → Browser**, name it "Reward sounds". Leave **Local file** unticked, paste the link into **URL**, and tick **Control audio via OBS**. Any size works; nothing shows on screen.
 5. OBS only plays sound from sources in the scene that's live, so add the source to each scene where you want sounds (**Sources → + → Browser → Add Existing**). To hear the sounds yourself, open **Edit → Advanced Audio Properties** and set the source's Audio Monitoring to **Monitor and Output**.
 

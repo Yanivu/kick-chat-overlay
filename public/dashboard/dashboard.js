@@ -34,6 +34,7 @@
 
   // The Reward sounds tab tests sounds in a hidden copy of the sound overlay.
   let soundsEditor = null;
+  let noChannel = null; // the tab's "no channel set" warning
   let soundFrame = null;
   let soundFrameReady = false;
   const pendingTests = [];
@@ -76,6 +77,12 @@
       if (soundFrame) soundFrame.src = testPlayerUrl(f);
     }
     renderChanged();
+    renderNoChannel();
+  }
+
+  // The sound link listens to the channel saved in it: without one it never hears a redemption.
+  function renderNoChannel() {
+    if (noChannel) noChannel.hidden = !!config.channel;
   }
 
   const entry = (f) => (config.features[f.id] ??= { values: {} });
@@ -289,6 +296,7 @@
     const box = $('#sounds-editor');
     box.replaceChildren();
     soundsEditor = null;
+    noChannel = null;
     const f = featureById(SOUNDS);
     if (!f) {
       box.append(KO.el('p', 'muted', `The ${SOUNDS} feature is missing. Check features/index.js.`));
@@ -318,7 +326,20 @@
       },
       onUpload: onWebsite ? uploadSoundFile : null,
     });
-    box.append(off, soundsEditor.el, resetFoot(f, renderSoundsTab));
+    noChannel = KO.el('div', 'notice warn');
+    const focusChannel = KO.el('button', 'linkish', 'Type your channel');
+    focusChannel.type = 'button';
+    focusChannel.addEventListener('click', () => $('#channel-input').focus());
+    noChannel.append(
+      KO.el('b', null, 'No channel set. '),
+      "The sound link can't hear any redemptions without your Kick channel. ",
+      focusChannel,
+      ' in the box at the top and click ',
+      KO.el('b', null, 'Set channel'),
+      ', then copy the sound link.',
+    );
+    box.append(noChannel, off, soundsEditor.el, resetFoot(f, renderSoundsTab));
+    renderNoChannel();
     refreshSoundNames();
   }
 
@@ -436,6 +457,10 @@
   $('#copy-btn').addEventListener('click', async () => {
     const sounds = tab === 'sounds';
     if (sounds && !soundFeature()) return toast('Reward sounds failed to load, so there is no link to copy. Refresh this page (F5).', true);
+    if (sounds && !config.channel) {
+      $('#channel-input').focus();
+      return toast("Set your Kick channel first (top left), then copy the sound link. Without it, OBS can't hear redemptions.", true);
+    }
     const input = sounds ? $('#sound-url') : $('#obs-url');
     try {
       await navigator.clipboard.writeText(input.value);
