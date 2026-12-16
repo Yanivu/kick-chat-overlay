@@ -10,6 +10,7 @@
   const MAX_BYTES = 10 * 1024 * 1024;
   const AUDIO_EXT = /\.(?:mp3|wav|ogg|oga|opus|m4a|aac|webm|flac)$/i;
   const REPO_RE = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+  const RELAY_ENV = 'kick-reward-relay'; // set by .github/workflows/deploy-worker.yml
 
   class GitHubError extends Error {
     constructor(message, status = 0) {
@@ -137,5 +138,25 @@
     }
   }
 
-  KO.github = { SOUNDS_DIR, MAX_BYTES, GitHubError, repoFromLocation, safeFileName, toBase64, checkAccess, listSounds, uploadSound, waitUntilOnline };
+  /**
+   * The Kick API relay's address, as the "Deploy worker" workflow recorded it
+   * (a deployment to the kick-reward-relay environment), or null. Anyone can
+   * read this for a public repository, so no key is sent: the upload key only
+   * has Contents permission and would be refused here.
+   */
+  async function findRelay({ repo }) {
+    checkRepo(repo);
+    const deployments = await api('', `/repos/${repo}/deployments?environment=${RELAY_ENV}&per_page=5`);
+    for (const d of Array.isArray(deployments) ? deployments : []) {
+      if (!Number.isInteger(d?.id)) continue;
+      const statuses = await api('', `/repos/${repo}/deployments/${d.id}/statuses?per_page=1`);
+      const s = Array.isArray(statuses) ? statuses[0] : null;
+      if (s?.state !== 'success') continue;
+      const m = /^(https:\/\/[A-Za-z0-9.-]+(?::\d+)?)\/?$/.exec(String(s.environment_url || ''));
+      if (m) return m[1];
+    }
+    return null;
+  }
+
+  KO.github = { SOUNDS_DIR, MAX_BYTES, RELAY_ENV, GitHubError, repoFromLocation, safeFileName, toBase64, checkAccess, listSounds, uploadSound, waitUntilOnline, findRelay };
 })();

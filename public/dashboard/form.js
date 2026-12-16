@@ -35,6 +35,7 @@
   function renderField(field, value, set) {
     const id = `fld-${++uid}`;
     const wrap = KO.el('div', 'field');
+    wrap.dataset.key = field.key;
     if (field.wide || field.type === 'textarea' || field.type === 'list') wrap.classList.add('wide');
 
     switch (field.type) {

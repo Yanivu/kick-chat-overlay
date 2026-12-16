@@ -129,3 +129,52 @@ test('github: waits until the website serves the new file', async () => {
     globalThis.fetch = realFetch;
   }
 });
+
+test("github: finds the Kick API relay's address from the deploy workflow, without a key", async () => {
+  const list = '/repos/me/overlay/deployments?environment=kick-reward-relay&per_page=5';
+  const api = fakeGitHub({
+    [`GET ${list}`]: [200, [{ id: 3 }, { id: 2 }, { id: 1 }]],
+    'GET /repos/me/overlay/deployments/3/statuses?per_page=1': [200, [{ state: 'failure', environment_url: 'https://broken.me.workers.dev' }]],
+    'GET /repos/me/overlay/deployments/2/statuses?per_page=1': [200, [{ state: 'success', environment_url: 'https://kick-reward-relay.me.workers.dev/' }]],
+  });
+  try {
+    assert.equal(await gh.findRelay({ repo: 'me/overlay' }), 'https://kick-reward-relay.me.workers.dev');
+    assert.deepEqual(api.calls.map((c) => c.key), [
+      `GET ${list}`,
+      'GET /repos/me/overlay/deployments/3/statuses?per_page=1',
+      'GET /repos/me/overlay/deployments/2/statuses?per_page=1',
+    ]);
+    assert.ok(api.calls.every((c) => !c.opts.headers?.authorization), 'no key is sent');
+  } finally {
+    api.restore();
+  }
+});
+
+test('github: no usable relay address means null', async () => {
+  const cases = [
+    [],
+    [{ state: 'in_progress', environment_url: 'https://a.workers.dev' }],
+    [{ state: 'success', environment_url: '' }],
+    [{ state: 'success', environment_url: 'http://a.workers.dev' }],
+    [{ state: 'success', environment_url: 'https://a.workers.dev/some/path' }],
+    [{ state: 'success', environment_url: 'javascript:alert(1)' }],
+  ];
+  for (const statuses of cases) {
+    const api = fakeGitHub({
+      'GET /repos/me/overlay/deployments': [200, [{ id: 1 }]],
+      'GET /repos/me/overlay/deployments/1/statuses': [200, statuses],
+    });
+    try {
+      assert.equal(await gh.findRelay({ repo: 'me/overlay' }), null, JSON.stringify(statuses));
+    } finally {
+      api.restore();
+    }
+  }
+  const none = fakeGitHub({ 'GET /repos/me/overlay/deployments': [200, []] });
+  try {
+    assert.equal(await gh.findRelay({ repo: 'me/overlay' }), null);
+  } finally {
+    none.restore();
+  }
+  await assert.rejects(gh.findRelay({ repo: 'not a repo' }), gh.GitHubError);
+});

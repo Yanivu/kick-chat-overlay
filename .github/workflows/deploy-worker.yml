@@ -12,12 +12,18 @@ on:
 
 permissions:
   contents: read
+  deployments: write # records the relay's address, which the website's dashboard reads
 
 concurrency: deploy-worker
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # Shows the relay's address on the repository page (Environments) and lets
+    # the dashboard on your website fill it in by itself.
+    environment:
+      name: kick-reward-relay
+      url: ${{ steps.deploy.outputs.url }}
     defaults:
       run:
         working-directory: worker
@@ -39,7 +45,17 @@ jobs:
           fi
 
       - name: Deploy
-        run: npx --yes wrangler@4 deploy
+        id: deploy
+        run: |
+          set -o pipefail
+          npx --yes wrangler@4 deploy | tee deploy.log
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
+          if [ -n "$url" ]; then
+            echo "Your relay: $url"
+            echo "url=$url" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Couldn't find the relay's workers.dev address in the deploy output. Check that a workers.dev subdomain is set up in Cloudflare (Workers & Pages)."
+          fi
 
       # Kick's keys are added once you've made the Kick app (its URLs are on the
       # worker's page), so the first run deploys without them.
