@@ -224,7 +224,9 @@ async function webhook(request, env) {
   // Kick may have rotated its key since we cached it.
   if (!ok && !String(env.KICK_PUBLIC_KEY ?? '').trim()) ok = await verifySignature(await publicKey(env, true), messageId, timestamp, body, signature);
   if (!ok) return text(401, 'Bad signature');
-  if (!isFresh(timestamp)) return text(401, 'Too old');
+  // Genuine but late (e.g. Kick retrying after an outage): accept and drop it.
+  // A 401 here would look like a broken endpoint to Kick.
+  if (!isFresh(timestamp)) return text(200, 'Ignored: too old');
   if (h('Kick-Event-Type') !== EVENT) return text(200, 'Ignored: not a reward redemption');
   let data;
   try { data = JSON.parse(body); } catch { return text(400, 'Body is not JSON'); }
