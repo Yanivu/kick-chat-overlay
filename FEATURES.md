@@ -1,6 +1,6 @@
 # Writing features
 
-A feature is a folder in `features/`:
+Feature = folder in `features/`:
 
 ```
 features/my-feature/
@@ -9,9 +9,9 @@ features/my-feature/
   assets/        optional: images or sounds, used as ../../features/my-feature/assets/…
 ```
 
-Start by copying `features/_template`, then add the folder name to `features/index.js`. Folders starting with `_` are never loaded. Refresh the dashboard (F5) and the OBS Browser source to pick up changes.
+Start by copying `features/_template`, then add folder name to `features/index.js`. Folders starting with `_` never loaded. Refresh dashboard (F5) and OBS Browser source to pick up changes.
 
-Everything runs inside the overlay page (in OBS, and in the dashboard preview). The files are plain scripts, not modules, because OBS opens the page straight from disk. Wrap your code in `(() => { ... })();` so your variable names can't clash with other features.
+Everything runs inside overlay page (in OBS, and in dashboard preview). Files are plain scripts, not modules, because OBS opens page straight from disk. Wrap code in `(() => { ... })();` so variable names can't clash with other features.
 
 ## How a message flows
 
@@ -45,11 +45,11 @@ Kick events ─► onKickEvent of every enabled feature
 })();
 ```
 
-All hooks are optional. If one throws, the error goes to the browser console and the overlay keeps running.
+All hooks optional. If one throws, error goes to browser console, overlay keeps running.
 
 ### Settings
 
-Each entry becomes a control in the dashboard, and its value is checked automatically.
+Each entry becomes dashboard control; value checked automatically.
 
 | type | control | extra keys |
 |---|---|---|
@@ -62,14 +62,14 @@ Each entry becomes a control in the dashboard, and its value is checked automati
 | `select` | dropdown | `options: ['a', 'b']` or `[{ value, label }]` |
 | `list` | textarea, one item per line → array of strings | `placeholder` |
 
-Every field takes `key`, `type`, `label`, `default`, and optionally:
+Every field takes `key`, `type`, `label`, `default`, optionally:
 
-- `group: 'Heading'` puts fields under a heading.
-- `help: 'text'` shows a hint under the field.
-- `wide: true` makes the field full width.
-- `showIf: { key: 'otherKey' }` shows the field only when another field is on. Also accepts `{ key, equals: v }` or `{ key, notEquals: v }`, where `v` may be an array.
+- `group: 'Heading'` puts fields under heading.
+- `help: 'text'` shows hint under field.
+- `wide: true` makes field full width.
+- `showIf: { key: 'otherKey' }` shows field only when other field on. Also accepts `{ key, equals: v }` or `{ key, notEquals: v }`; `v` may be array.
 
-Settings are saved in the OBS link, and only values that differ from the default take up space there.
+Settings saved in OBS link; only non-default values take space there.
 
 ### The `api` object
 
@@ -77,18 +77,18 @@ Settings are saved in the OBS link, and only values that differ from the default
 |---|---|
 | `api.settings()` | current settings values (every key, defaults filled in) |
 | `api.channel()` | connected channel `{ slug, username, channelId, userId, chatroomId, avatar }` or `null` |
-| `api.sendMessage(msg)` | add a message to chat (it goes through every feature's `onMessage` too) |
-| `api.deleteMessage(id)` / `api.deleteUserMessages(user)` / `api.clearOverlay()` | remove messages from the screen |
-| `api.stage` | a full-screen layer for your feature to draw into (removed when the feature is turned off) |
-| `api.render(msg)` | builds a message element styled like chat |
-| `api.setVar(name, value)` | sets a CSS variable on the page, e.g. `api.setVar('--my-color', s.color)` |
-| `api.preview` | `true` inside the dashboard preview |
-| `api.report(data)` | send `data` to the dashboard (it arrives as a `ko-report` message); does nothing in OBS |
-| `api.log(...)` | print to the browser console |
+| `api.sendMessage(msg)` | add message to chat (goes through every feature's `onMessage` too) |
+| `api.deleteMessage(id)` / `api.deleteUserMessages(user)` / `api.clearOverlay()` | remove messages from screen |
+| `api.stage` | full-screen layer for feature to draw into (removed when feature turned off) |
+| `api.render(msg)` | builds message element styled like chat |
+| `api.setVar(name, value)` | sets CSS variable on page, e.g. `api.setVar('--my-color', s.color)` |
+| `api.preview` | `true` inside dashboard preview |
+| `api.report(data)` | send `data` to dashboard (arrives as `ko-report` message); no-op in OBS |
+| `api.log(...)` | print to browser console |
 
-Helpers from the shared scripts are on `KO`, e.g. `KO.mapText(parts, fn)` runs `fn(text)` over every text part of a message (return a string, an array of parts, or `null` for no change).
+Shared-script helpers on `KO`, e.g. `KO.mapText(parts, fn)` runs `fn(text)` over every text part of message (return string, array of parts, or `null` for no change).
 
-Only use `textContent` (never `innerHTML`) for anything that came from chat.
+Only use `textContent` (never `innerHTML`) for anything from chat.
 
 ### Messages
 
@@ -109,9 +109,9 @@ Only use `textContent` (never `innerHTML`) for anything that came from chat.
 }
 ```
 
-To restyle messages, push a class in `onMessage` (`msg.classes.push('vip-glow')`) and style it in `overlay.css`.
+To restyle messages, push class in `onMessage` (`msg.classes.push('vip-glow')`), style it in `overlay.css`.
 
-Every message element has `dir="ltr"` or `dir="rtl"` (Appearance → Text direction can flip rows for Hebrew or Arabic). For spacing next to the name or badges, use `margin-inline-start` / `margin-inline-end` instead of left/right so it follows the row, and target `.msg[dir="rtl"]` for anything else that should mirror. `KO.textDir(parts)` tells you which way a message's text reads (`'rtl'`, `'ltr'`, or `null` for emotes only).
+Every message element has `dir="ltr"` or `dir="rtl"` (Appearance → Text direction can flip rows for Hebrew or Arabic). For spacing next to name or badges, use `margin-inline-start` / `margin-inline-end` instead of left/right so it follows row; target `.msg[dir="rtl"]` for anything else that should mirror. `KO.textDir(parts)` tells which way message text reads (`'rtl'`, `'ltr'`, or `null` for emotes only).
 
 ### Kick events (`onKickEvent`)
 
@@ -126,17 +126,17 @@ Every message element has `dir="ltr"` or `dir="rtl"` (Appearance → Text direct
 | `delete` | `messageId` |
 | `ban` / `unban` | `user`, `permanent`, `expiresAt`, `by` |
 | `clear` | |
-| `other` | `name`, `data`: any event Kick sends that isn't handled above |
+| `other` | `name`, `data`: any Kick event not handled above |
 
-Events from the dashboard's test buttons also have `test: true`.
+Dashboard test-button events also have `test: true`.
 
 ## Features with their own Browser source
 
-Set `ownSource: true` for a feature that shouldn't live inside the chat overlay, like **Reward sounds** (`features/reward-sounds`). It then never runs in the chat overlay. Instead it runs on its own link, the overlay page plus `&only=<feature id>`: only that feature starts, and chat is hidden. The chat link leaves out its settings, so editing them doesn't make the chat link out of date. Reward sounds has its own tab in the dashboard, with a Copy link button for this link (see `public/dashboard/sounds.js`). It can also take redemptions from Kick's official API instead of `onKickEvent`: with its **Kick API relay** setting, it opens a WebSocket to the streamer's relay (`worker/`), and then ignores the live feed's `reward` events so nothing plays twice.
+Set `ownSource: true` for feature that shouldn't live inside chat overlay, like **Reward sounds** (`features/reward-sounds`). Then never runs in chat overlay. Runs on own link instead: overlay page plus `&only=<feature id>` — only that feature starts, chat hidden. Chat link leaves out its settings, so editing them doesn't make chat link stale. Reward sounds has own dashboard tab with Copy link button for this link (see `public/dashboard/sounds.js`). Can also take redemptions from Kick's official API instead of `onKickEvent`: with **Kick API relay** setting, opens WebSocket to streamer's relay (`worker/`), then ignores live feed's `reward` events so nothing plays twice.
 
 ## Example: sound on new subscriber
 
-`features/sub-sound/feature.js` (put `ding.mp3` in `features/sub-sound/assets/`, and add `'sub-sound'` to `features/index.js`)
+`features/sub-sound/feature.js` (put `ding.mp3` in `features/sub-sound/assets/`, add `'sub-sound'` to `features/index.js`)
 
 ```js
 (() => {
@@ -154,10 +154,10 @@ Set `ownSource: true` for a feature that shouldn't live inside the chat overlay,
 })();
 ```
 
-In OBS, tick **Control audio via OBS** on the Browser source to mix the sound. This example plays from the chat overlay; the built-in **Reward sounds** feature shows the fuller version: its own Browser source, a queue, file paths and links, and a test button for each sound.
+In OBS, tick **Control audio via OBS** on Browser source to mix sound. This example plays from chat overlay; built-in **Reward sounds** feature shows fuller version: own Browser source, queue, file paths and links, test button per sound.
 
 ## More ideas
 
 - **Text-to-speech** for channel point rewards (`onKickEvent` `reward` → `speechSynthesis`)
-- **Chat goal bar**: count subs during the stream and draw a bar in `api.stage`
+- **Chat goal bar**: count subs during stream, draw bar in `api.stage`
 - **Custom badges** for specific users via `onMessage` → `msg.user.badges.push({ type: 'custom', image: 'https://…', source: 'role' })`
