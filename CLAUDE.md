@@ -31,7 +31,7 @@ OBS browser-source chat overlay for Kick.com, with dashboard + drop-in feature s
 - Kick has no official chat API. Overlay uses Pusher key `34bf7a0ff419a2a775b9`, cluster `us2`, hardcoded in `public/shared/kick.js`, because browser can't call Kick's config endpoint (no CORS). If Kick rotates it (console shows `pusher error 4001`), get new one with: `POST https://web.kick.com/api/v1/realtime/channels/{channelId}/chat/connection` body `{"client":{"id":"<uuid>","type":"web"},"capabilities":{"accepted_providers":[{"provider":"pusher"}]}}` from Node/curl. Old widely published key (32cbd69e…) died Oct 2026. Kick also moving to Centrifugo (ask for both providers to see it); that's migration path if Pusher goes away.
 - Kick channel API + 7TV allow CORS from any origin, incl. `null` (file://). Pusher accepts any Origin.
 - Don't send fake browser User-Agent to kick.com from Node: Cloudflare answers 403.
-- Chat events on `chatrooms.{chatroomId}.v2`; gifted subs + rewards on `chatroom_{chatroomId}`; hosts/raids on `chatrooms.{chatroomId}`; Kicks on `channel_{channelId}`. Kicks/reward payload fields inferred from Kick web bundle, not yet seen live; normalize.js reads them defensively.
+- Chat events on `chatrooms.{chatroomId}.v2`; gifted subs + rewards on `chatroom_{chatroomId}`; hosts/raids on `chatrooms.{chatroomId}`; Kicks on `channel_{channelId}`. Reward events (`RewardRedeemedEvent`) confirmed live (Dec 2026). Kicks payload fields still inferred from Kick web bundle, not yet seen live; normalize.js reads them defensively.
 - Role badges have no image URLs in payloads. `scripts/update-kick-badges.mjs` extracts Kick's own SVG icons into `public/shared/kick-badges/` (adds `xmlns:xlink`, founder badge needs it).
 - 7TV: `https://7tv.io/v3/users/kick/{kick user_id}` (404 = no 7TV account).
 - Chat payloads have no profile pics. Avatars feature uses `GET https://kick.com/api/v2/channels/{streamer slug}/users/{username}` → `profile_pic` (null = none). Use username, not slug: slugs turn `_` into `-` and 404 there.
@@ -55,8 +55,8 @@ Appearance → Text direction (`textDirection`: `ltr` | `rtl` | `auto`). `render
 ## Status
 
 - History: v1 had local Node server (live dashboard edits, Hide/Spotlight from dashboard). User dropped it so nothing runs in background; Spotlight + dashboard live chat feed went with it.
-- Not yet tested in real OBS (OBS not installed on dev PC): confirm OBS accepts `file:///…#c=` URL in Browser source with "Local file" unticked.
-- Reward sounds not yet tested with real Kick redemption (`RewardRedeemedEvent` shape still inferred) or in OBS (`file://` audio, "Control audio via OBS"). User's first OBS try played nothing: OBS showed no Reward sounds fader (Control audio via OBS off, or source not in live scene).
+- OBS accepts the `file:///…#c=…&only=reward-sounds` sound link in a Browser source with "Local file" unticked (confirmed by the live test below). Chat overlay link not yet checked in OBS.
+- Reward sounds tested live (Dec 2026): a real redemption through the live feed played in OBS from a downloaded copy (`file://` sound, Control audio via OBS ticked). The first try was silent only because that box was unticked (no fader).
 - Kick API relay tested with unit tests + locally under `wrangler dev`, not against real Kick or Cloudflare (both blocked in cloud sandbox). Unverified:
   - exact Kick app settings labels
   - whether skip-queue rewards arrive as `pending` or `accepted`
