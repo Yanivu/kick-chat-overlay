@@ -201,6 +201,10 @@ input[type="text"], input:not([type]), textarea { unicode-bidi: plaintext; }
 .gh-state { margin: 0 0 8px; line-height: 1.4; color: var(--muted); }
 .gh-state[data-kind="ok"] { color: var(--accent); }
 .gh-state[data-kind="error"] { color: #ff9a9d; }
+.gh-state[data-kind="warn"] { color: var(--warn); }
+.relay-check { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; margin: -4px 0 16px; }
+.relay-check .gh-state { margin: 0; flex: 1; min-width: 220px; }
+.relay-check .gh-state a { color: inherit; }
 .steps.small { font-size: 12px; }
 
 /* ---------- Toast ---------- */

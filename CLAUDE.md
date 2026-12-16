@@ -21,6 +21,8 @@ OBS browser-source chat overlay for Kick.com with a dashboard and a drop-in feat
 - Reward sounds settings: `sounds` is a `list` of `"<reward title>\t<sound>"` items (`*` = any other reward), written by the tab's row editor. `soundUrl` takes a name in `features/reward-sounds/sounds/`, a Windows/macOS absolute path (→ `file:///`), or http(s)/file links, and rejects other schemes and `..`.
 - Website: GitHub Pages serves the repo root from `main` as-is. `.nojekyll` stops Jekyll from processing it, and the root `index.html` redirects to the dashboard like `Dashboard.html` does. Everything uses relative paths, and Kick/7TV/Pusher accept any origin, so the same files work on `https://`. An `https://` page can't load `file:///` sounds, so the Sounds tab warns about PC paths there.
 - Uploading sounds (website only, `public/dashboard/github.js`): ⬆ sends the file to `features/reward-sounds/sounds/<safe name>` on the repo's default branch through the GitHub contents API. To replace a file it lists the folder for its sha and asks first. Then it polls the site URL with HEAD and a cache-busting `?v=` until Pages serves it. The key is a fine-grained token (Contents: read and write on that repo), kept only in the dashboard's localStorage (`ko.ghToken`, `ko.ghRepo`) and sent only to api.github.com. Never put it in a link or settings. The repo is guessed from `<owner>.github.io/<repo>/`. ⬆ and the upload panel only appear on http(s) pages. Tested in tests/github.test.js with a fake fetch, and in Chromium against a faked API (Playwright `route`).
+- Kick API relay (optional, `worker/src/index.js`, Cloudflare Worker + one SQLite Durable Object `Relay`, no deps, no `cloudflare:` imports so tests/worker.test.js loads it in Node): Kick POSTs `channel.reward.redemption.updated` webhooks to `/webhook`. The worker checks the RSA signature and timestamp, the broadcaster id saved at login, and repeated message ids (last 500), then sends `{type:'reward', id, title, user, text, status, at}` to every WebSocket on `/events`. Pings get an auto-response, so idle OBS sockets don't wake the DO. `/login` → `/callback` is OAuth 2.1 + PKCE (state and verifier in a short HttpOnly cookie). It refuses any account but the `KICK_USERNAME` secret, subscribes once (it lists first), saves `{userId, name}`, and **never stores the token**. `/` is a setup/status page, `/status` is JSON with CORS `*` for the dashboard's Check relay button, and `PUT /dev/channel` works only with `DEV=1` (wrangler dev). Deployed by `.github/workflows/deploy-worker.yml` (wrangler@4 via npx; Cloudflare and Kick keys come from repo secrets; Kick ones are skipped while empty).
+- Reward sounds with a relay: the `relay` setting (https, or http on localhost) makes the feature open `wss://<host>/events` (not in preview), ping every 30 s, and reconnect with backoff up to 30 s. It then ignores non-test live-feed rewards. It skips `rejected`; with `playWhen: 'accepted'` it plays only `accepted`; each redemption id plays once (last 200). With a relay set, the dashboard's no-channel warning and copy refusal are off.
 - `features/index.js` lists the feature folders (a page can't list a directory).
 - The link is the only trust boundary: `decodeConfig` + `featureState` coerce every value against the schema.
 
@@ -34,6 +36,14 @@ OBS browser-source chat overlay for Kick.com with a dashboard and a drop-in feat
 - 7TV: `https://7tv.io/v3/users/kick/{kick user_id}` (404 = no 7TV account).
 - Chat payloads have no profile pictures. The Avatars feature uses `GET https://kick.com/api/v2/channels/{streamer slug}/users/{username}` → `profile_pic` (null = none). Use the username, not the slug: slugs turn `_` into `-` and 404 there.
 
+- Kick's official API (`api.kick.com/public/v1`, OAuth at `id.kick.com`) delivers events **only by webhook**, so it needs a server: that's why the relay exists.
+  - Facts taken from the typed npm clients `@nekiro/kick-api` and `kick-webhook-verify`, because docs.kick.com is blocked in the cloud sandbox:
+    - Event `channel.reward.redemption.updated` v1, payload `{id, user_input, status: pending|accepted|rejected, redeemed_at, reward:{id,title,cost,description}, redeemer, broadcaster}`.
+    - Subscribe with `POST /events/subscriptions` `{broadcaster_user_id, events:[{name,version:1}], method:'webhook'}`.
+    - Webhook headers `Kick-Event-Message-Id|-Message-Timestamp|-Signature|-Type`. The signature is base64 RSA-SHA256 PKCS#1 v1.5 over `id.timestamp.body`, with the key from `GET /public-key` → `data.public_key`.
+  - The token exchange needs `client_secret`.
+  - The live feed's `RewardRedeemedEvent` (fields `reward_title`, `username`, `user_input`, `reward_background_color`, on `chatroom_{id}`) matches `kichat.js` and `kick-live-chat`.
+
 ## Compatibility
 
 Overlay CSS/JS must run in OBS's browser source. OBS 30 ships Chromium 103, so avoid newer CSS such as `color-mix()` and `:has()`.
@@ -46,5 +56,9 @@ Appearance → Text direction (`textDirection`: `ltr` | `rtl` | `auto`). `render
 
 - History: v1 had a local Node server (live dashboard edits, Hide/Spotlight from the dashboard). The user chose to drop it so nothing has to run in the background; Spotlight and the dashboard's live chat feed went with it.
 - Not yet tested inside real OBS (OBS wasn't installed on the dev PC): confirm OBS accepts the `file:///…#c=` URL in a Browser source with "Local file" unticked.
-- Reward sounds not yet tested with a real Kick redemption (the `RewardRedeemedEvent` shape is still inferred) or in OBS (`file://` audio, "Control audio via OBS").
-- The website (GitHub Pages) and uploads against the real GitHub API aren't tested live yet: the repo was private, and Pages needs it public (or GitHub Pro).
+- Reward sounds not yet tested with a real Kick redemption (the `RewardRedeemedEvent` shape is still inferred) or in OBS (`file://` audio, "Control audio via OBS"). The user's first try in OBS played nothing: OBS showed no Reward sounds fader (Control audio via OBS off, or the source not in the live scene).
+- The Kick API relay is tested with unit tests and locally under `wrangler dev`, but not against real Kick or Cloudflare (both are blocked in the cloud sandbox). Unverified:
+  - the exact Kick app settings labels
+  - whether skip-queue rewards arrive as `pending` or `accepted`
+  - whether a subscription survives the login token expiring (we assume it does, since tokens aren't kept)
+- The website is live: the repo is public, and the Pages deployment from `main` succeeded (checked through the API). yanivu.github.io itself is blocked in the cloud sandbox, so nobody has opened it from here, and uploads against the real GitHub API aren't tested yet.

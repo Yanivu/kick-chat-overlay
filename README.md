@@ -41,6 +41,25 @@ Play a sound when a viewer redeems one of your channel point rewards. The sounds
 
 Real redemptions only play in OBS, never in the dashboard, so you don't hear them twice while the dashboard is open. To try it for real, redeem a reward from a second Kick account. Like the chat link, copy the sound link again after changing sounds.
 
+**Sound doesn't play?**
+1. OBS's **Audio Mixer** must show a **Reward sounds** fader. If it doesn't, open the source's properties and tick **Control audio via OBS**. Also check that the source is in the scene that's live, with its eye icon on.
+2. The fader moves but you hear nothing? That's normal: OBS sends it to the stream, not your speakers. Set its Audio Monitoring to **Monitor and Output** (step 5 above).
+3. The fader doesn't move: check that the reward's name on the Reward sounds tab is exactly the one on Kick, and that a channel was set when you copied the sound link (or a relay, below).
+
+## Reward sounds through Kick's official API
+
+Optional. By default, reward sounds follow Kick's live chat feed, which needs nothing set up. You can get redemptions from Kick's official API instead. That's Kick's supported route, and it lets queued rewards play only once a mod accepts them. Kick only sends these to a server, so you run a small free one on Cloudflare (a "worker", in `worker/`). Your GitHub repository deploys it for you. It takes about 15 minutes, once:
+
+1. **Cloudflare:** make a free account at cloudflare.com and open **Workers & Pages** once. If it asks you to choose a `workers.dev` subdomain, choose one. Then go to **My Profile → API Tokens → Create Token**, use the **Edit Cloudflare Workers** template, and copy the token. Also copy your **Account ID**, shown on the Workers & Pages page.
+2. **GitHub:** in your overlay repository, go to **Settings → Secrets and variables → Actions → New repository secret** and add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+3. Open the repository's **Actions** tab, choose **Deploy worker**, and click **Run workflow**. When it finishes, the log of its *Deploy* step shows your relay's address, like `https://kick-reward-relay.you.workers.dev`. Open it: the page lists what's still missing.
+4. **Kick:** go to **Settings → Developer** and create an app. Paste the **Redirect URL** and the **Webhook URL** shown on your relay's page, turn webhooks on, and tick the scopes **Read user information**, **Subscribe to events** and **Read channel rewards**. Copy the app's **Client ID** and **Client Secret**.
+5. **GitHub** again: add the secrets `KICK_CLIENT_ID`, `KICK_CLIENT_SECRET`, and `KICK_USERNAME` (your Kick username). Then run **Deploy worker** again.
+6. Open your relay's page and click **Log in with Kick**. It subscribes your channel to reward redemptions. Only the account in `KICK_USERNAME` can do this, and your login isn't kept.
+7. **Dashboard → Reward sounds:** paste the relay's address into **Kick API relay** and click **Check relay**. Then **Copy sound link** and paste it over the old link in your OBS Reward sounds source.
+
+The relay's page shows how many sound sources are listening and the last redemption it got, which helps when something doesn't play. Removing the address from **Kick API relay** (and copying the link again) goes back to the live feed.
+
 ## What's included
 
 | Feature | What it does |
@@ -71,7 +90,7 @@ The dashboard builds the settings page from your feature's `settings` list autom
 ## Good to know
 
 - **Troubleshooting:** right-click the Browser source in OBS → **Interact** shows the overlay; the dashboard preview behaves the same way, so problems usually show up there first. Press F12 in the dashboard to see errors.
-- **Kick changes:** Kick has no official chat API. The overlay listens to the same public chat feed Kick's website uses. If chat ever stops arriving, Kick probably changed something; see `CLAUDE.md` for what to update.
+- **Kick changes:** the overlay listens to the same public chat feed Kick's website uses (only reward sounds can use Kick's official API, through the relay above). If chat ever stops arriving, Kick probably changed something; see `CLAUDE.md` for what to update.
 - **Node.js** is only needed for development: `npm test` runs the tests, and `npm run update-badges` re-downloads Kick's badge icons if Kick redesigns them.
 
 ## Project layout
@@ -83,5 +102,6 @@ public/
   dashboard/         the dashboard
   shared/            Kick connection, message parsing, settings, rendering
 features/            one folder per feature, plus index.js listing them
+worker/              optional Cloudflare relay for Kick's official reward API
 tests/               npm test
 ```
