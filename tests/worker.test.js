@@ -125,14 +125,16 @@ test('worker: a signed redemption reaches every sound source once', async () => 
   assert.equal(body.last.status, 'accepted');
 });
 
-test('worker: rejects bad signatures and old webhooks', async () => {
+test('worker: rejects bad signatures, drops old webhooks', async () => {
   const { env, sockets, store } = makeEnv();
   store.set('channel', { userId: 42, name: 'Cozy_Gamer' });
   sockets.push(listener());
 
   assert.equal((await postWebhook(env, redemption(), { tamper: true })).status, 401);
   const old = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-  assert.equal((await postWebhook(env, redemption(), { ts: old })).status, 401);
+  const late = await postWebhook(env, redemption(), { ts: old });
+  assert.equal(late.status, 200, "genuine but late: Kick mustn't see a failure");
+  assert.equal(await late.text(), 'Ignored: too old');
   const unsigned = await worker.fetch(new Request('https://relay.test/webhook', { method: 'POST', body: '{}' }), env);
   assert.equal(unsigned.status, 401);
   assert.equal(sockets[0].sent.length, 0);
