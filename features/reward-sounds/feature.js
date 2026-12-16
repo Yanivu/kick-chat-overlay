@@ -171,15 +171,18 @@
   // ---------- Kick's official API, through the relay ----------
 
   let playWhen = 'instant';
-  let relay = null; // { url, ws, timer, ping, retry, closed }
+  // live: connected, and the relay said it hears a channel. Only then does it
+  // replace the live chat feed; otherwise the live feed keeps playing rewards.
+  let relay = null; // { url, ws, timer, ping, retry, closed, live }
   const seen = new Set(); // redemption ids already played (oldest first)
 
-  function onRelayMessage(data, api) {
+  function onRelayMessage(r, data, api) {
     if (data === 'pong') return;
     let msg;
     try { msg = JSON.parse(data); } catch { return; }
     if (msg?.type === 'hello') {
-      api.log(msg.channel ? `the relay gets rewards from ${msg.channel}` : 'the relay is not logged in to Kick yet: open its page and click "Log in with Kick"');
+      r.live = !!msg.channel;
+      api.log(msg.channel ? `the relay gets rewards from ${msg.channel}` : 'the relay is not logged in to Kick yet (open its page and click "Log in with Kick"), so the live chat feed plays rewards for now');
       return;
     }
     if (msg?.type !== 'reward') return;
@@ -198,7 +201,7 @@
 
   function connectRelay(url, api) {
     disconnectRelay();
-    const r = { url, ws: null, timer: null, ping: null, retry: 0, closed: false };
+    const r = { url, ws: null, timer: null, ping: null, retry: 0, closed: false, live: false };
     relay = r;
     const retryLater = () => {
       if (r.closed) return;
@@ -222,11 +225,13 @@
         clearInterval(r.ping);
         r.ping = setInterval(() => { try { ws.send('ping'); } catch { /* closing */ } }, PING_MS);
       };
-      ws.onmessage = (e) => onRelayMessage(e.data, api);
+      ws.onmessage = (e) => onRelayMessage(r, e.data, api);
       ws.onclose = () => {
         clearInterval(r.ping);
         if (r.ws !== ws) return;
         r.ws = null;
+        if (r.live) api.log('lost the relay, so the live chat feed plays rewards until it is back');
+        r.live = false;
         retryLater();
       };
     }
@@ -311,9 +316,9 @@
       // The dashboard only plays its own tests: OBS's sound source plays real
       // redemptions, and both at once would be heard twice on stream.
       if (api.preview && !evt.test) return;
-      // With a relay, real redemptions come from Kick's official API instead;
-      // the live feed's copy would play the sound twice.
-      if (relay && !evt.test) return;
+      // While the relay works, real redemptions come from Kick's official API
+      // instead; the live feed's copy would play the sound twice.
+      if (relay?.live && !evt.test) return;
       playReward(evt.title, api);
     },
   });

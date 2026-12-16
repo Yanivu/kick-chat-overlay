@@ -201,7 +201,8 @@ const kickRoutes = ({ name = 'cozy-gamer', subscribed = false } = {}) => ({
 });
 
 test('worker: callback subscribes your channel once and keeps no token', async () => {
-  const { env, store } = makeEnv();
+  const { env, store, sockets } = makeEnv();
+  sockets.push(listener()); // a sound source that connected before the login
   await withKick(kickRoutes(), async (calls) => {
     const res = await worker.fetch(callbackRequest(), env);
     assert.equal(res.status, 200, await res.clone().text());
@@ -210,6 +211,7 @@ test('worker: callback subscribes your channel once and keeps no token', async (
     assert.equal(post.init.headers.Authorization, 'Bearer tok');
   });
   assert.deepEqual(store.get('channel'), { userId: 42, name: 'cozy-gamer' });
+  assert.deepEqual(sockets[0].sent, [{ type: 'hello', channel: 'cozy-gamer' }], 'it hears about the login');
   assert.ok(![...store.values()].some((v) => JSON.stringify(v).includes('tok')), 'the token is not stored');
 
   // Logging in again doesn't add a second subscription.

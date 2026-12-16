@@ -374,6 +374,26 @@ test('reward sounds: with a relay, each redemption plays once and the live feed 
   },
 ));
 
+test("reward sounds: the live feed keeps playing while the relay can't deliver", () => withRelay(
+  { sounds: ['A\ta.mp3'], queue: false },
+  async (api) => {
+    const f = rewardSounds();
+    const [ws] = FakeWebSocket.made;
+    f.def.onKickEvent(reward('A'), api); // still connecting
+    assert.equal(FakeAudio.made.length, 1);
+    ws.onopen();
+    ws.receive({ type: 'hello', channel: null }); // the relay isn't logged in to Kick
+    f.def.onKickEvent(reward('A'), api);
+    assert.equal(FakeAudio.made.length, 2);
+    ws.receive({ type: 'hello', channel: 'cozy_gamer' }); // logged in now: the relay takes over
+    f.def.onKickEvent(reward('A'), api);
+    assert.equal(FakeAudio.made.length, 2);
+    ws.onclose(); // lost the relay: back to the live feed
+    f.def.onKickEvent(reward('A'), api);
+    assert.equal(FakeAudio.made.length, 3);
+  },
+));
+
 test('reward sounds: "once a mod accepts them" waits for accepted', () => withRelay(
   { sounds: ['*\tany.mp3'], playWhen: 'accepted' },
   async () => {

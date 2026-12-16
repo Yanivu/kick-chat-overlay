@@ -300,6 +300,11 @@ export class Relay {
       case '/channel': {
         const { userId, name } = await request.json();
         await storage.put('channel', { userId: Number(userId), name: String(name ?? '') });
+        // Sound sources that connected before the login switch over from the live feed now.
+        const hello = JSON.stringify({ type: 'hello', channel: String(name ?? '') });
+        for (const ws of this.state.getWebSockets()) {
+          try { ws.send(hello); } catch { /* closing */ }
+        }
         return text(200, 'Saved');
       }
       case '/publish': {

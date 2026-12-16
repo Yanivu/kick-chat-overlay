@@ -132,7 +132,7 @@ Dashboard test-button events also have `test: true`.
 
 ## Features with their own Browser source
 
-Set `ownSource: true` for feature that shouldn't live inside chat overlay, like **Reward sounds** (`features/reward-sounds`). Then never runs in chat overlay. Runs on own link instead: overlay page plus `&only=<feature id>` — only that feature starts, chat hidden. Chat link leaves out its settings, so editing them doesn't make chat link stale. Reward sounds has own dashboard tab with Copy link button for this link (see `public/dashboard/sounds.js`). Can also take redemptions from Kick's official API instead of `onKickEvent`: with **Kick API relay** setting, opens WebSocket to streamer's relay (`worker/`), then ignores live feed's `reward` events so nothing plays twice.
+Set `ownSource: true` for feature that shouldn't live inside chat overlay, like **Reward sounds** (`features/reward-sounds`). Then never runs in chat overlay. Runs on own link instead: overlay page plus `&only=<feature id>` — only that feature starts, chat hidden. Chat link leaves out its settings, so editing them doesn't make chat link stale. Reward sounds has own dashboard tab with Copy link button for this link (see `public/dashboard/sounds.js`). Can also take redemptions from Kick's official API instead of `onKickEvent`: with **Kick API relay** setting, opens WebSocket to streamer's relay (`worker/`), then ignores live feed's `reward` events while relay is live (connected + logged in to Kick) so nothing plays twice; otherwise live feed keeps playing them.
 
 ## Example: sound on new subscriber
 

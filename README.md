@@ -58,7 +58,7 @@ Optional. Default: reward sounds follow Kick's live chat feed, no setup. Alterna
 6. Open relay page, click **Log in with Kick**. Subscribes channel to reward redemptions. Only account in `KICK_USERNAME` can do this; login not kept.
 7. **Dashboard → Reward sounds:** on your website, **Kick API relay** fills in by itself once step 6 is done (reload the page). From `Dashboard.html`, paste the relay address yourself; it's also on your repository page under **Environments → kick-reward-relay**. Click **Check relay**, then **Copy sound link** and paste it over the old link in your OBS Reward sounds source.
 
-Relay page shows how many sound sources listening and last redemption received — useful when something doesn't play. Remove address from **Kick API relay** (and copy link again) to return to live feed.
+Relay page shows how many sound sources listening and last redemption received — useful when something doesn't play. Keep your channel set too: if relay is down or not logged in, sounds fall back to live feed. Remove address from **Kick API relay** (and copy link again) to return to live feed for good.
 
 ## What's included
 

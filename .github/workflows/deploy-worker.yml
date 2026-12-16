@@ -17,7 +17,31 @@ permissions:
 concurrency: deploy-worker
 
 jobs:
+  # The relay is optional: without the Cloudflare secrets, a push just skips the
+  # deploy (no failed run, no email). Running it by hand still says what's missing.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Check the Cloudflare secrets
+        id: check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "::error::Add the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID first (Settings → Secrets and variables → Actions)."
+            exit 1
+          else
+            echo "::notice::Skipped: the Kick API relay isn't set up (no Cloudflare secrets). That's fine if you don't use it."
+          fi
+
   deploy:
+    needs: check
+    if: needs.check.outputs.ready == 'true'
     runs-on: ubuntu-latest
     # Shows the relay's address on the repository page (Environments) and lets
     # the dashboard on your website fill it in by itself.
@@ -36,13 +60,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Check the Cloudflare secrets
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Add the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID first (Settings → Secrets and variables → Actions)."
-            exit 1
-          fi
 
       - name: Deploy
         id: deploy
