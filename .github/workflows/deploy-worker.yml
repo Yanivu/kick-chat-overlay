@@ -1,0 +1,92 @@
+# Deploys the Kick reward relay (worker/) to Cloudflare Workers.
+# Setup: README.md, "Reward sounds through Kick's official API".
+name: Deploy worker
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/**'
+      - '.github/workflows/deploy-worker.yml'
+
+permissions:
+  contents: read
+  deployments: write # records the relay's address, which the website's dashboard reads
+
+concurrency: deploy-worker
+
+jobs:
+  # The relay is optional: without the Cloudflare secrets, a push just skips the
+  # deploy (no failed run, no email). Running it by hand still says what's missing.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Check the Cloudflare secrets
+        id: check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "::error::Add the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID first (Settings → Secrets and variables → Actions)."
+            exit 1
+          else
+            echo "::notice::Skipped: the Kick API relay isn't set up (no Cloudflare secrets). That's fine if you don't use it."
+          fi
+
+  deploy:
+    needs: check
+    if: needs.check.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    # Shows the relay's address on the repository page (Environments) and lets
+    # the dashboard on your website fill it in by itself.
+    environment:
+      name: kick-reward-relay
+      url: ${{ steps.deploy.outputs.url }}
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Deploy
+        id: deploy
+        run: |
+          set -o pipefail
+          npx --yes wrangler@4 deploy | tee deploy.log
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
+          if [ -n "$url" ]; then
+            echo "Your relay: $url"
+            echo "url=$url" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Couldn't find the relay's workers.dev address in the deploy output. Check that a workers.dev subdomain is set up in Cloudflare (Workers & Pages)."
+          fi
+
+      # Kick's keys are added once you've made the Kick app (its URLs are on the
+      # worker's page), so the first run deploys without them.
+      - name: Save the Kick secrets
+        env:
+          KICK_CLIENT_ID: ${{ secrets.KICK_CLIENT_ID }}
+          KICK_CLIENT_SECRET: ${{ secrets.KICK_CLIENT_SECRET }}
+          KICK_USERNAME: ${{ secrets.KICK_USERNAME }}
+        run: |
+          for name in KICK_CLIENT_ID KICK_CLIENT_SECRET KICK_USERNAME; do
+            value="${!name}"
+            if [ -n "$value" ]; then
+              printf '%s' "$value" | npx --yes wrangler@4 secret put "$name"
+            else
+              echo "::warning::$name isn't set yet. Add it as a repository secret once you have your Kick app, then run this workflow again."
+            fi
+          done

@@ -34,6 +34,9 @@
 
   // The Reward sounds tab tests sounds in a hidden copy of the sound overlay.
   let soundsEditor = null;
+  let noChannel = null; // the tab's "no channel set" warning
+  let relayNotice = null; // what auto-filling the relay found
+  let relayLookup = false; // looked for the relay this page load
   let soundFrame = null;
   let soundFrameReady = false;
   const pendingTests = [];
@@ -76,6 +79,18 @@
       if (soundFrame) soundFrame.src = testPlayerUrl(f);
     }
     renderChanged();
+    renderNoChannel();
+  }
+
+  /** A relay (Kick's official API) set on the Reward sounds tab: the sound link then needs no channel. */
+  function hasRelay() {
+    const f = soundFeature();
+    return !!f && !!f.def.relayUrl?.(KO.featureState(f, config).values.relay);
+  }
+
+  // The sound link listens to the channel saved in it: without one (and no relay) it never hears a redemption.
+  function renderNoChannel() {
+    if (noChannel) noChannel.hidden = !!config.channel || hasRelay();
   }
 
   const entry = (f) => (config.features[f.id] ??= { values: {} });
@@ -289,6 +304,8 @@
     const box = $('#sounds-editor');
     box.replaceChildren();
     soundsEditor = null;
+    noChannel = null;
+    relayNotice = null;
     const f = featureById(SOUNDS);
     if (!f) {
       box.append(KO.el('p', 'muted', `The ${SOUNDS} feature is missing. Check features/index.js.`));
@@ -318,8 +335,113 @@
       },
       onUpload: onWebsite ? uploadSoundFile : null,
     });
-    box.append(off, soundsEditor.el, resetFoot(f, renderSoundsTab));
+    noChannel = KO.el('div', 'notice warn');
+    const focusChannel = KO.el('button', 'linkish', 'Type your channel');
+    focusChannel.type = 'button';
+    focusChannel.addEventListener('click', () => $('#channel-input').focus());
+    noChannel.append(
+      KO.el('b', null, 'No channel set. '),
+      "The sound link can't hear any redemptions without your Kick channel. ",
+      focusChannel,
+      ' in the box at the top and click ',
+      KO.el('b', null, 'Set channel'),
+      ', then copy the sound link.',
+    );
+    const check = KO.el('div', 'relay-check');
+    const checkBtn = KO.el('button', 'btn small', 'Check relay');
+    checkBtn.type = 'button';
+    const checkOut = KO.el('p', 'small gh-state');
+    checkOut.setAttribute('aria-live', 'polite');
+    checkBtn.addEventListener('click', () => checkRelay(f, checkOut));
+    check.append(checkBtn, checkOut);
+    relayNotice = KO.el('div', 'notice');
+    relayNotice.hidden = true;
+    box.append(noChannel, relayNotice, off, soundsEditor.el, check, resetFoot(f, renderSoundsTab));
+    renderNoChannel();
     refreshSoundNames();
+    autoFillRelay(f);
+  }
+
+  // ---------- Kick's official API: the relay ----------
+
+  function setCheck(out, kind, ...parts) {
+    out.dataset.kind = kind;
+    out.replaceChildren(...parts);
+  }
+
+  function relayLink(base) {
+    const a = KO.el('a', null, base);
+    a.href = base;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    return a;
+  }
+
+  function showRelayNotice(kind, ...parts) {
+    if (!relayNotice) return;
+    relayNotice.className = kind === 'warn' ? 'notice warn' : 'notice';
+    relayNotice.replaceChildren(...parts);
+    relayNotice.hidden = false;
+  }
+
+  /**
+   * On the website: the "Deploy worker" workflow records the relay's address on
+   * GitHub, so fill it in by itself, but only once the relay hears Kick (with a
+   * relay set, the live feed is ignored, so a relay that isn't logged in would
+   * mean no sounds). Once per address: if you clear it, it stays cleared.
+   */
+  async function autoFillRelay(f) {
+    if (relayLookup || !onWebsite || !gh.repo()) return;
+    relayLookup = true;
+    const relayValue = () => KO.featureState(f, config).values.relay.trim();
+    if (relayValue()) return;
+    let url;
+    try {
+      url = await KO.github.findRelay({ repo: gh.repo() });
+    } catch {
+      return; // best effort: pasting the address still works
+    }
+    if (!url || store.get('ko.relayOffered', '') === url) return;
+    let s;
+    try {
+      const res = await fetch(`${url}/status`, { cache: 'no-store' });
+      if (!res.ok) return;
+      s = await res.json();
+    } catch {
+      return;
+    }
+    if (!s?.ready || !s.channel) {
+      showRelayNotice('warn', 'Found your Kick API relay at ', relayLink(url), ", but it isn't logged in to Kick yet. Open it, click \"Log in with Kick\", then reload this page.");
+      return;
+    }
+    if (relayValue()) return; // typed in the meantime
+    entry(f).values.relay = url;
+    store.set('ko.relayOffered', url);
+    const input = $('#sounds-editor .field[data-key="relay"] input');
+    if (input) input.value = url;
+    save();
+    showRelayNotice('ok', KO.el('b', null, '✓ Found your Kick API relay '), `(it gets rewards from ${s.channel}) and filled it in. Copy the sound link again and paste it over the old one in OBS.`);
+  }
+
+  /** Asks the relay how it's doing (its /status allows any page to read it). */
+  async function checkRelay(f, out) {
+    const typed = KO.featureState(f, config).values.relay.trim();
+    if (!typed) return setCheck(out, 'warn', 'Type your relay\'s address in "Kick API relay" first.');
+    if (!f.def.relayUrl(typed)) return setCheck(out, 'error', "⚠ That isn't a relay address. It should look like https://kick-reward-relay.you.workers.dev");
+    const base = new URL(typed).origin;
+    setCheck(out, 'info', 'Checking…');
+    let s;
+    try {
+      const res = await fetch(`${base}/status`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(String(res.status));
+      s = await res.json();
+    } catch {
+      return setCheck(out, 'error', `⚠ Couldn't reach the relay at ${base}. Check the address, and that the "Deploy worker" workflow on GitHub finished.`);
+    }
+    if (!s.ready) return setCheck(out, 'warn', "The relay is running, but its Kick keys are missing. Open ", relayLink(base), ' to see what to add.');
+    if (!s.channel) return setCheck(out, 'warn', 'The relay is running, but not logged in to Kick yet. Open ', relayLink(base), ' and click "Log in with Kick".');
+    const n = Number(s.listeners) || 0;
+    setCheck(out, 'ok', `✓ The relay gets reward redemptions from ${s.channel}. Sound sources listening: ${n}.${n ? '' : ' Copy the sound link and paste it into OBS to connect one.'}`);
   }
 
   // ---------- Uploading sounds to the website ----------
@@ -373,6 +495,9 @@
   }
 
   function setupUploadPanel() {
+    // On the website the README reads better on GitHub than as a raw file.
+    const repo = KO.github?.repoFromLocation(location.href);
+    if (onWebsite && repo) $('#api-guide').href = `https://github.com/${repo}#reward-sounds-through-kicks-official-api`;
     if (!onWebsite) return;
     $('#upload-panel').hidden = false;
     $('#gh-repo').value = gh.repo();
@@ -436,6 +561,10 @@
   $('#copy-btn').addEventListener('click', async () => {
     const sounds = tab === 'sounds';
     if (sounds && !soundFeature()) return toast('Reward sounds failed to load, so there is no link to copy. Refresh this page (F5).', true);
+    if (sounds && !config.channel && !hasRelay()) {
+      $('#channel-input').focus();
+      return toast("Set your Kick channel first (top left), then copy the sound link. Without it, OBS can't hear redemptions.", true);
+    }
     const input = sounds ? $('#sound-url') : $('#obs-url');
     try {
       await navigator.clipboard.writeText(input.value);

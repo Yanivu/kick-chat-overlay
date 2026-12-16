@@ -1,0 +1,19 @@
+# Kick reward relay (see README.md, "Reward sounds through Kick's official API").
+# Deployed by .github/workflows/deploy-worker.yml; the secrets KICK_CLIENT_ID,
+# KICK_CLIENT_SECRET and KICK_USERNAME come from the repository's GitHub secrets.
+name = "kick-reward-relay"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "RELAY"
+class_name = "Relay"
+
+# SQLite-backed Durable Objects are on Cloudflare's free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Relay"]
+
+[observability]
+enabled = true

@@ -307,6 +307,139 @@ test('reward sounds: the dashboard plays only its own tests', () => withSounds(
   { preview: true },
 ));
 
+test('reward sounds: relay addresses', () => {
+  const { relayUrl } = rewardSounds().def;
+  assert.equal(relayUrl('https://kick-reward-relay.me.workers.dev'), 'wss://kick-reward-relay.me.workers.dev/events');
+  assert.equal(relayUrl(' https://relay.example.com/status '), 'wss://relay.example.com/events', 'only the address counts');
+  assert.equal(relayUrl('http://localhost:8787'), 'ws://localhost:8787/events');
+  assert.equal(relayUrl('http://127.0.0.1:8787/'), 'ws://127.0.0.1:8787/events');
+  for (const bad of ['', 'kick-reward-relay.me.workers.dev', 'http://relay.example.com', 'javascript:alert(1)', 'wss://relay.example.com', 'https://user:pw@relay.example.com']) {
+    assert.equal(relayUrl(bad), null, bad);
+  }
+});
+
+/** Stand-in for the browser's WebSocket. */
+class FakeWebSocket {
+  static made = [];
+  constructor(url) {
+    Object.assign(this, { url, sent: [], closed: false });
+    FakeWebSocket.made.push(this);
+  }
+  send(m) { this.sent.push(m); }
+  close() { this.closed = true; }
+  receive(msg) { this.onmessage?.({ data: typeof msg === 'string' ? msg : JSON.stringify(msg) }); }
+}
+
+async function withRelay(values, fn, extra = {}) {
+  const realWs = globalThis.WebSocket;
+  globalThis.WebSocket = FakeWebSocket;
+  FakeWebSocket.made = [];
+  try {
+    await withSounds({ relay: 'https://relay.example.com', ...values }, fn, extra);
+  } finally {
+    globalThis.WebSocket = realWs;
+  }
+}
+
+const relayReward = (id, title, status = 'pending') => ({ type: 'reward', id, title, user: 'bob', text: '', status, at: '2026-12-16T10:00:00Z' });
+
+test('reward sounds: with a relay, each redemption plays once and the live feed is ignored', () => withRelay(
+  { sounds: ['Hydrate!\tding.wav', 'B\tb.mp3'], queue: false },
+  async (api, reports) => {
+    const f = rewardSounds();
+    assert.equal(FakeWebSocket.made.length, 1);
+    const [ws] = FakeWebSocket.made;
+    assert.equal(ws.url, 'wss://relay.example.com/events');
+    ws.onopen();
+    ws.receive({ type: 'hello', channel: 'cozy_gamer' });
+    ws.receive('pong');
+    ws.receive('not json');
+
+    ws.receive(relayReward('a1', 'hydrate!'));
+    assert.deepEqual(FakeAudio.made.map((a) => a.url), ['../../features/reward-sounds/sounds/ding.wav']);
+    ws.receive(relayReward('a1', 'hydrate!', 'accepted')); // the same redemption, accepted later
+    ws.receive(relayReward('a2', 'B', 'rejected'));
+    assert.equal(FakeAudio.made.length, 1);
+
+    f.def.onKickEvent(reward('B'), api); // the live feed's copy of a redemption
+    assert.equal(FakeAudio.made.length, 1);
+    f.def.onKickEvent(reward('B', true), api); // dashboard tests still play
+    assert.equal(FakeAudio.made.length, 2);
+
+    ws.receive(relayReward('a3', 'Nope'));
+    assert.deepEqual(reports.at(-1), { title: 'Nope', state: 'nomatch' });
+
+    f.def.stop(api);
+    assert.equal(ws.closed, true);
+  },
+));
+
+test("reward sounds: the live feed keeps playing while the relay can't deliver", () => withRelay(
+  { sounds: ['A\ta.mp3'], queue: false },
+  async (api) => {
+    const f = rewardSounds();
+    const [ws] = FakeWebSocket.made;
+    f.def.onKickEvent(reward('A'), api); // still connecting
+    assert.equal(FakeAudio.made.length, 1);
+    ws.onopen();
+    ws.receive({ type: 'hello', channel: null }); // the relay isn't logged in to Kick
+    f.def.onKickEvent(reward('A'), api);
+    assert.equal(FakeAudio.made.length, 2);
+    ws.receive({ type: 'hello', channel: 'cozy_gamer' }); // logged in now: the relay takes over
+    f.def.onKickEvent(reward('A'), api);
+    assert.equal(FakeAudio.made.length, 2);
+    ws.onclose(); // lost the relay: back to the live feed
+    f.def.onKickEvent(reward('A'), api);
+    assert.equal(FakeAudio.made.length, 3);
+  },
+));
+
+test('reward sounds: "once a mod accepts them" waits for accepted', () => withRelay(
+  { sounds: ['*\tany.mp3'], playWhen: 'accepted' },
+  async () => {
+    const [ws] = FakeWebSocket.made;
+    ws.receive(relayReward('b1', 'Queue me'));
+    assert.equal(FakeAudio.made.length, 0);
+    ws.receive(relayReward('b1', 'Queue me', 'accepted'));
+    assert.equal(FakeAudio.made.length, 1);
+  },
+));
+
+test('reward sounds: the relay reconnects, and settings changes reconnect or disconnect it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  await withRelay({ sounds: ['*\tany.mp3'] }, async (api) => {
+    const f = rewardSounds();
+    const [first] = FakeWebSocket.made;
+    first.onopen();
+    t.mock.timers.tick(30000);
+    assert.deepEqual(first.sent, ['ping']);
+    first.onclose();
+    t.mock.timers.tick(999);
+    assert.equal(FakeWebSocket.made.length, 1);
+    t.mock.timers.tick(1);
+    assert.equal(FakeWebSocket.made.length, 2, 'retried after 1 s');
+
+    const same = { ...api.settings() };
+    f.def.onSettings(same, api);
+    assert.equal(FakeWebSocket.made.length, 2, 'unchanged address: same connection');
+    f.def.onSettings({ ...same, relay: 'https://other.example.com' }, api);
+    assert.equal(FakeWebSocket.made[1].closed, true);
+    assert.equal(FakeWebSocket.made[2].url, 'wss://other.example.com/events');
+    f.def.onSettings({ ...same, relay: '' }, api);
+    assert.equal(FakeWebSocket.made[2].closed, true);
+    t.mock.timers.tick(60000);
+    assert.equal(FakeWebSocket.made.length, 3, 'no reconnect once removed');
+  });
+});
+
+test("reward sounds: the dashboard's test player never connects to the relay", () => withRelay(
+  { sounds: ['*\tany.mp3'] },
+  async () => {
+    assert.equal(FakeWebSocket.made.length, 0);
+  },
+  { preview: true },
+));
+
 test('mod sync removes deleted messages', () => {
   const f = feature('mod-sync');
   const deleted = [];

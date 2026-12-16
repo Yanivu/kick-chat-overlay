@@ -84,7 +84,7 @@
         <div class="panel-head"><h2>Add to OBS</h2></div>
         <p class="muted small panel-text">Reward sounds play from their own Browser source, so they keep playing when chat is hidden and get their own fader in OBS.</p>
         <ol class="steps">
-          <li>Click <b>Copy sound link</b> (top right).</li>
+          <li>Set your Kick channel at the top, then click <b>Copy sound link</b> (top right).</li>
           <li>In OBS: <b>Sources → + → Browser</b>, name it “Reward sounds”. Leave “Local file” unticked and paste the link into <b>URL</b>. Any size works; nothing shows on screen.</li>
           <li>Tick <b>Control audio via OBS</b>.</li>
           <li>OBS only plays sound from sources in the scene that's live, so add it to each scene: <b>Sources → + → Browser → Add Existing</b>.</li>
@@ -92,6 +92,11 @@
           <li>Changed sounds here? Copy the link again and paste it over the old one.</li>
         </ol>
         <input id="sound-url" class="obs-url" readonly aria-label="Sound link">
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Kick's official API (optional)</h2></div>
+        <p class="muted small panel-text">Sounds normally follow Kick's live chat feed, which needs nothing set up. For redemptions straight from Kick's official API, and the option to play queued rewards only once a mod accepts them, set up your own free relay on Cloudflare. On your website the address fills in by itself once the relay is logged in to Kick; from Dashboard.html, paste it into <b>Kick API relay</b>. Then click <b>Check relay</b>.</p>
+        <p class="small panel-text"><a id="api-guide" href="../../README.md" target="_blank" rel="noopener">Setup steps (README → Reward sounds through Kick's official API)</a></p>
       </div>
       <div class="panel" id="upload-panel" hidden>
         <div class="panel-head"><h2>Upload to your website</h2></div>
