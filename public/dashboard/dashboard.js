@@ -402,15 +402,9 @@
       return; // best effort: pasting the address still works
     }
     if (!url || store.get('ko.relayOffered', '') === url) return;
-    let s;
-    try {
-      const res = await fetch(`${url}/status`, { cache: 'no-store' });
-      if (!res.ok) return;
-      s = await res.json();
-    } catch {
-      return;
-    }
-    if (!s?.ready || !s.channel) {
+    const s = await relayStatus(url);
+    if (!s) return;
+    if (!s.ready || !s.channel) {
       showRelayNotice('warn', 'Found your Kick API relay at ', relayLink(url), ", but it isn't logged in to Kick yet. Open it, click \"Log in with Kick\", then reload this page.");
       return;
     }
@@ -423,21 +417,26 @@
     showRelayNotice('ok', KO.el('b', null, '✓ Found your Kick API relay '), `(it gets rewards from ${s.channel}) and filled it in. Copy the sound link again and paste it over the old one in OBS.`);
   }
 
-  /** Asks the relay how it's doing (its /status allows any page to read it). */
+  /** The relay's /status (any page may read it), or null if it can't be reached. */
+  async function relayStatus(base) {
+    try {
+      const res = await fetch(`${base}/status`, { cache: 'no-store' });
+      const s = res.ok ? await res.json() : null;
+      return s && typeof s === 'object' ? s : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Asks the relay how it's doing. */
   async function checkRelay(f, out) {
     const typed = KO.featureState(f, config).values.relay.trim();
     if (!typed) return setCheck(out, 'warn', 'Type your relay\'s address in "Kick API relay" first.');
     if (!f.def.relayUrl(typed)) return setCheck(out, 'error', "⚠ That isn't a relay address. It should look like https://kick-reward-relay.you.workers.dev");
     const base = new URL(typed).origin;
     setCheck(out, 'info', 'Checking…');
-    let s;
-    try {
-      const res = await fetch(`${base}/status`, { cache: 'no-store' });
-      if (!res.ok) throw new Error(String(res.status));
-      s = await res.json();
-    } catch {
-      return setCheck(out, 'error', `⚠ Couldn't reach the relay at ${base}. Check the address, and that the "Deploy worker" workflow on GitHub finished.`);
-    }
+    const s = await relayStatus(base);
+    if (!s) return setCheck(out, 'error', `⚠ Couldn't reach the relay at ${base}. Check the address, and that the "Deploy worker" workflow on GitHub finished.`);
     if (!s.ready) return setCheck(out, 'warn', "The relay is running, but its Kick keys are missing. Open ", relayLink(base), ' to see what to add.');
     if (!s.channel) return setCheck(out, 'warn', 'The relay is running, but not logged in to Kick yet. Open ', relayLink(base), ' and click "Log in with Kick".');
     const n = Number(s.listeners) || 0;
